@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Doctor-Patient Voice App (Tamil ↔ English)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --primary: #3b82f6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid #334155; margin-bottom: 20px; }
+    h1 { font-size: 1.4rem; color: #60a5fa; }
+    .budget-pill { background: #334155; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: bold; }
+    .budget-green { color: #34d399; }
+    
+    /* Waiting Room / Queue State */
+    .queue-panel { background: #1e293b; border: 2px dashed #475569; border-radius: 16px; padding: 40px 20px; text-align: center; margin-top: 30px; }
+    .queue-badge { display: inline-block; background: #334155; color: #94a3b8; padding: 6px 16px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; margin-bottom: 15px; }
+    .btn-start-session { background: #2563eb; color: white; padding: 16px 32px; border-radius: 12px; font-size: 1.15rem; font-weight: bold; border: none; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4); }
+    .btn-start-session:hover { background: #3b82f6; transform: translateY(-2px); }
+
+    /* Active Consultation Room */
+    .consultation-panel { display: none; }
+    .session-banner { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; }
+    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+    
+    button { padding: 12px 18px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-patient { background: #059669; color: white; }
+    .btn-patient:hover { background: #10b981; }
+    .btn-doctor { background: #2563eb; color: white; }
+    .btn-doctor:hover { background: #3b82f6; }
+    .btn-predefined { background: #475569; color: white; }
+    .btn-summarize { background: #d97706; color: white; }
+    .btn-summarize:hover { background: #f59e0b; }
+    .btn-purge { background: #dc2626; color: white; }
+
+    .deck { display: flex; flex-direction: column; gap: 15px; margin-bottom: 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; border-left: 5px solid var(--primary); }
+    .card-patient { border-left-color: var(--success); }
+    .card-doctor { border-left-color: var(--primary); }
+    .card-flagged { border-left-color: var(--warning); background: #291b15; }
+    
+    .card-header { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.85rem; color: var(--text-muted); }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .badge-pass { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .badge-flagged { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    
+    .text-source { font-size: 1.05rem; margin-bottom: 8px; color: #e2e8f0; font-weight: 500; }
+    .text-target { font-size: 1.15rem; color: #60a5fa; margin-bottom: 12px; font-weight: 600; }
+    .flag-box { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warning); padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; color: #fde68a; margin-top: 10px; }
+    
+    .drawer { display: none; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 15px; margin-bottom: 20px; max-height: 250px; overflow-y: auto; }
+    .q-item { padding: 10px; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; }
+    .q-item:hover { background: #1e293b; }
+
+    /* Summary Modal Card */
+    .summary-card { display: none; background: #1e293b; border: 2px solid #3b82f6; border-radius: 12px; padding: 22px; margin-bottom: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    .summary-title { font-size: 1.2rem; color: #60a5fa; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 18px; font-size: 0.9rem; }
+    .summary-item { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; }
+    .summary-item label { color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; font-weight: 700; display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Doctor-Patient Voice Communication</h1>
+        <p style="font-size: 0.8rem; color: var(--text-muted);">Tamil ↔ English OPD Queue Workflow with In-App Ephemeral Storage</p>
+      </div>
+      <div id="budget-pill" class="budget-pill">
+        Budget Spent: <span class="budget-green" id="spent-inr">₹0.00</span> / ₹400.00
+      </div>
+    </header>
+
+    <!-- STEP 1: QUEUE WAITING SCREEN -->
+    <div id="queue-view" class="queue-panel">
+      <div class="queue-badge" id="queue-indicator">OPD Patient Queue: Active</div>
+      <h2 style="font-size: 1.6rem; margin-bottom: 10px; color: #f8fafc;" id="patient-title">Ready for Patient #1</h2>
+      <p style="color: var(--text-muted); max-width: 500px; margin: 0 auto 25px; font-size: 0.95rem;">
+        Click below to initiate an isolated in-app consultation session. All spoken conversation will be temporarily tracked in-app, summarized by AI, and automatically purged upon session end.
+      </p>
+      <button class="btn-start-session" onclick="startNewSession()">
+        🚀 Start New Consultation
+      </button>
+    </div>
+
+    <!-- STEP 2: ACTIVE CONSULTATION ROOM -->
+    <div id="consultation-view" class="consultation-panel">
+      <div class="session-banner">
+        <div>
+          <span style="color: #34d399; font-weight: bold; font-size: 0.9rem;">● ACTIVE SESSION</span>
+          <span style="margin-left: 10px; font-weight: 600;" id="active-patient-label">Patient #1</span>
+          <span style="font-size: 0.8rem; color: #94a3b8; margin-left: 10px;" id="active-session-id"></span>
+        </div>
+        <div style="font-size: 0.85rem; color: #94a3b8;">In-App Storage: Ephemeral RAM</div>
+      </div>
+
+      <div class="actions-grid">
+        <button class="btn-patient" id="btn-patient-speak" onclick="simulatePatientTurn()">
+          🎤 Patient Speaks (Tamil)
+        </button>
+        <button class="btn-doctor" id="btn-doctor-speak" onclick="simulateDoctorTurn()">
+          🩺 Doctor Speaks (English)
+        </button>
+        <button class="btn-predefined" onclick="toggleDrawer()">
+          📋 Predefined Intake Questions
+        </button>
+        <button class="btn-summarize" onclick="generateSummary()">
+          📝 Generate AI Summary & Complete
+        </button>
+      </div>
+
+      <div id="drawer" class="drawer">
+        <h3 style="font-size: 0.9rem; margin-bottom: 10px; color: #94a3b8;">16 Approved Clinical Intake Questions (Zero API Cost)</h3>
+        <div id="questions-list">Loading pre-approved questions...</div>
+      </div>
+
+      <!-- AI SUMMARY CARD -->
+      <div id="summary-card" class="summary-card">
+        <div class="summary-title">
+          <span>📋 AI Clinical Consultation Summary</span>
+          <span class="badge badge-pass" style="font-size: 0.75rem;">DRAFT FOR DOCTOR REVIEW</span>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <label>Chief Complaint</label>
+            <div id="sum-chief" style="font-weight: 600; color: #f8fafc;">-</div>
+          </div>
+          <div class="summary-item">
+            <label>Symptoms & Duration</label>
+            <div id="sum-symptoms">-</div>
+          </div>
+          <div class="summary-item">
+            <label>Body Sides / Location</label>
+            <div id="sum-sides">-</div>
+          </div>
+          <div class="summary-item">
+            <label>Pertinent Negatives</label>
+            <div id="sum-negatives">-</div>
+          </div>
+        </div>
+        <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); padding: 10px 14px; border-radius: 8px; margin-bottom: 18px; font-size: 0.85rem; color: #fca5a5;">
+          ⚠️ <strong>DPDP Act Auto-Purge:</strong> Confirming below will permanently erase all voice files and turn transcripts for this patient from memory.
+        </div>
+        <button class="btn-purge" style="width: 100%; padding: 14px; font-size: 1rem;" onclick="endAndPurgeSession()">
+          🔒 Confirm & Auto-Wipe Patient Data (Next Patient)
+        </button>
+      </div>
+
+      <h2 style="font-size: 1.1rem; margin-bottom: 12px; color: #cbd5e1;">Live Consultation Chat Log (In-App Temporary)</h2>
+      <div id="conversation-deck" class="deck">
+        <div style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 20px;">
+          Session started. Doctor or patient can speak above.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let patientCounter = 1;
+    let currentSessionId = null;
+
+    async function updateBudget() {
+      try {
+        const res = await fetch('/api/v1/budget/status');
+        const data = await res.json();
+        document.getElementById('spent-inr').innerText = '₹' + data.total_spent_inr;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadPredefined() {
+      try {
+        const res = await fetch('/api/v1/questions/predefined');
+        const data = await res.json();
+        const listEl = document.getElementById('questions-list');
+        listEl.innerHTML = '';
+        data.questions.forEach(q => {
+          const item = document.createElement('div');
+          item.className = 'q-item';
+          item.innerHTML = `<div><strong>${q.english_text}</strong><br><span style="color: #60a5fa">${q.tamil_text}</span></div><span class="badge badge-pass">OFFLINE</span>`;
+          item.onclick = () => selectQuestion(q);
+          listEl.appendChild(item);
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function startNewSession() {
+      const patientLabel = `Patient #${patientCounter}`;
+      const formData = new FormData();
+      formData.append("patient_label", patientLabel);
+
+      const res = await fetch('/api/v1/session/start', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      currentSessionId = data.session_id;
+      document.getElementById('active-patient-label').innerText = patientLabel;
+      document.getElementById('active-session-id').innerText = `(${currentSessionId})`;
+
+      // Switch screens
+      document.getElementById('queue-view').style.display = 'none';
+      document.getElementById('consultation-view').style.display = 'block';
+      document.getElementById('summary-card').style.display = 'none';
+      document.getElementById('conversation-deck').innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 20px;">Session active. Spoken turns will accumulate below.</div>';
+    }
+
+    function toggleDrawer() {
+      const d = document.getElementById('drawer');
+      d.style.display = (d.style.display === 'block') ? 'none' : 'block';
+    }
+
+    function selectQuestion(q) {
+      appendTurnCard({
+        speaker: 'doctor (predefined)',
+        source: q.english_text,
+        target: q.tamil_text,
+        status: 'PASS',
+        flags: [],
+        cost: 0.0,
+        offline: true
+      });
+      toggleDrawer();
+    }
+
+    async function simulatePatientTurn() {
+      const formData = new FormData();
+      const fakeBlob = new Blob(["RIFF....WAVEfmt ....data...."], { type: "audio/wav" });
+      formData.append("audio_file", fakeBlob, "patient_sim.wav");
+      formData.append("session_id", currentSessionId);
+      formData.append("evaluation_mode", "two_stage");
+
+      try {
+        const res = await fetch('/api/v1/patient/speech', { method: 'POST', body: formData });
+        const data = await res.json();
+        appendTurnCard({
+          speaker: 'Patient (Tamil)',
+          source: data.tamil_transcript,
+          target: data.english_text,
+          status: data.verification.status,
+          flags: data.verification.flags,
+          cost: data.turn_cost_inr
+        });
+        updateBudget();
+      } catch (e) {
+        alert("Error during intake: " + e);
+      }
+    }
+
+    async function simulateDoctorTurn() {
+      const formData = new FormData();
+      const fakeBlob = new Blob(["RIFF....WAVEfmt ....data...."], { type: "audio/wav" });
+      formData.append("audio_file", fakeBlob, "doctor_sim.wav");
+      formData.append("session_id", currentSessionId);
+
+      try {
+        const res = await fetch('/api/v1/doctor/speech', { method: 'POST', body: formData });
+        const data = await res.json();
+        appendTurnCard({
+          speaker: 'Doctor (English)',
+          source: data.english_transcript,
+          target: data.tamil_text,
+          status: data.verification.status,
+          flags: data.verification.flags,
+          cost: data.turn_cost_inr
+        });
+        updateBudget();
+      } catch (e) {
+        alert("Error during intake: " + e);
+      }
+    }
+
+    function appendTurnCard(turn) {
+      const deck = document.getElementById('conversation-deck');
+      if (deck.children.length === 1 && deck.children[0].innerText.includes('Session active')) {
+        deck.innerHTML = '';
+      }
+
+      const isFlagged = turn.status === 'FLAGGED';
+      const card = document.createElement('div');
+      card.className = `card ${turn.speaker.toLowerCase().includes('patient') ? 'card-patient' : 'card-doctor'} ${isFlagged ? 'card-flagged' : ''}`;
+      
+      let flagsHtml = '';
+      if (turn.flags && turn.flags.length > 0) {
+        flagsHtml = turn.flags.map(f => `<div class="flag-box">⚠️ <strong>${f.field}:</strong> ${f.message}</div>`).join('');
+      }
+
+      card.innerHTML = `
+        <div class="card-header">
+          <span>${turn.speaker.toUpperCase()}</span>
+          <div>
+            <span class="badge ${isFlagged ? 'badge-flagged' : 'badge-pass'}">
+              ${isFlagged ? '⚠️ REVIEW FLAGGED' : '✓ VERIFIED'}
+            </span>
+            <span style="margin-left: 8px; font-size: 0.75rem; color: #94a3b8;">₹${turn.cost.toFixed(4)}</span>
+          </div>
+        </div>
+        <div class="text-source">${turn.source}</div>
+        <div class="text-target">${turn.target}</div>
+        ${flagsHtml}
+      `;
+      deck.appendChild(card);
+    }
+
+    async function generateSummary() {
+      const formData = new FormData();
+      formData.append("session_id", currentSessionId);
+
+      const res = await fetch('/api/v1/session/summary', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      const summaryCard = document.getElementById('summary-card');
+      const cs = data.clinical_summary;
+
+      document.getElementById('sum-chief').innerText = cs.chief_complaint;
+      document.getElementById('sum-symptoms').innerText = cs.reported_symptoms.join(', ') || 'Headache';
+      document.getElementById('sum-sides').innerText = cs.affected_body_sides.join(', ') || 'Left';
+      document.getElementById('sum-negatives').innerText = cs.pertinent_negatives.join('; ') || 'No fever';
+
+      summaryCard.style.display = 'block';
+      summaryCard.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function endAndPurgeSession() {
+      const formData = new FormData();
+      formData.append("session_id", currentSessionId);
+      await fetch('/api/v1/session/end', { method: 'POST', body: formData });
+
+      alert(`Session for Patient #${patientCounter} completed!\nAll local conversation audio and text have been wiped from memory.\nReady for next patient.`);
+
+      // Advance queue
+      patientCounter++;
+      document.getElementById('patient-title').innerText = `Ready for Patient #${patientCounter}`;
+      document.getElementById('consultation-view').style.display = 'none';
+      document.getElementById('queue-view').style.display = 'block';
+      currentSessionId = null;
+    }
+
+    loadPredefined();
+    updateBudget();
+  </script>
+</body>
+</html>

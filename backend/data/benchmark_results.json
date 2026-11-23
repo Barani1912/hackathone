@@ -1,0 +1,42 @@
+[
+  {
+    "scenario_id": "SCENARIO_01",
+    "name": "Headache with Negation",
+    "latency_sec": 0.002,
+    "cost_inr": 0.1605,
+    "verification_status": "PASS",
+    "flags": []
+  },
+  {
+    "scenario_id": "SCENARIO_02",
+    "name": "Knee Pain Duration",
+    "latency_sec": 0.001,
+    "cost_inr": 0.1605,
+    "verification_status": "PASS",
+    "flags": []
+  },
+  {
+    "scenario_id": "SCENARIO_03",
+    "name": "Medication Dosage",
+    "latency_sec": 0.001,
+    "cost_inr": 0.1605,
+    "verification_status": "PASS",
+    "flags": []
+  },
+  {
+    "scenario_id": "SCENARIO_04",
+    "name": "Allergy Confirmation",
+    "latency_sec": 0.001,
+    "cost_inr": 0.1605,
+    "verification_status": "PASS",
+    "flags": []
+  },
+  {
+    "scenario_id": "SCENARIO_05",
+    "name": "Bilateral Numbness",
+    "latency_sec": 0.001,
+    "cost_inr": 0.1605,
+    "verification_status": "PASS",
+    "flags": []
+  }
+]

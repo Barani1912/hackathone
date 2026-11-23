@@ -1,0 +1,283 @@
+[
+  {
+    "id": "SCENARIO_01",
+    "name": "Headache with Negation",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "எனக்கு மூன்று நாட்களாக இடது பக்க தலைவலி இருக்கிறது, காய்ச்சல் இல்லை.",
+    "expected_english": "I have had a left-side headache for three days, no fever.",
+    "entities": {
+      "numbers": [3],
+      "body_sides": ["left"],
+      "durations": ["3 days"],
+      "symptoms": ["headache"],
+      "negations": ["no fever"]
+    }
+  },
+  {
+    "id": "SCENARIO_02",
+    "name": "Knee Pain Duration",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "இரண்டு வாரமாக இடது முழங்கால் வலி அதிகமாக இருக்கிறது.",
+    "expected_english": "I have severe left knee pain for two weeks.",
+    "entities": {
+      "numbers": [2],
+      "body_sides": ["left"],
+      "durations": ["2 weeks"],
+      "symptoms": ["knee_pain"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_03",
+    "name": "Medication Dosage",
+    "dialect": "Formal Tamil",
+    "tamil_speech_text": "நான் தினமும் இரண்டு வேளை ஒரு மாத்திரை சாப்பிடுகிறேன்.",
+    "expected_english": "I take one tablet twice daily.",
+    "entities": {
+      "numbers": [1, 2],
+      "body_sides": [],
+      "durations": ["daily"],
+      "symptoms": [],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_04",
+    "name": "Allergy Confirmation",
+    "dialect": "Formal Tamil",
+    "tamil_speech_text": "எனக்கு பென்சிலின் மருந்து ஒவ்வாமை இருக்கிறது.",
+    "expected_english": "I have an allergy to penicillin medicine.",
+    "entities": {
+      "numbers": [],
+      "body_sides": [],
+      "durations": [],
+      "symptoms": [],
+      "allergies": ["penicillin"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_05",
+    "name": "Bilateral Numbness",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "நேற்றிலிருந்து இரண்டு கைகளும் மரத்துப்போய் இருக்கிறது.",
+    "expected_english": "Both my hands feel numb since yesterday.",
+    "entities": {
+      "numbers": [2],
+      "body_sides": ["bilateral"],
+      "durations": ["since yesterday"],
+      "symptoms": [],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_06",
+    "name": "Tanglish GI Symptoms",
+    "dialect": "Tanglish",
+    "tamil_speech_text": "வயிறு full-ah bloating-ah irukku, 2 times vomit panniten.",
+    "expected_english": "My stomach is completely bloated, and I have vomited twice.",
+    "entities": {
+      "numbers": [2],
+      "body_sides": [],
+      "durations": [],
+      "symptoms": ["stomach_pain", "vomiting"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_07",
+    "name": "Pediatric Negation and Frequency",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "குழந்தைக்கு இன்று 4 முறை பேதி ஆனது, ஆனால் வாந்தி இல்லை.",
+    "expected_english": "The child had loose stools 4 times today, but no vomiting.",
+    "entities": {
+      "numbers": [4],
+      "body_sides": [],
+      "durations": ["today"],
+      "symptoms": ["diarrhea"],
+      "negations": ["no vomiting"]
+    }
+  },
+  {
+    "id": "SCENARIO_08",
+    "name": "Chest Pain and Breathlessness",
+    "dialect": "Formal Tamil",
+    "tamil_speech_text": "ஐந்து நாட்களாக நெஞ்சு வலி மற்றும் மூச்சுத்திணறல் இருக்கிறது.",
+    "expected_english": "I have had chest pain and shortness of breath for five days.",
+    "entities": {
+      "numbers": [5],
+      "body_sides": [],
+      "durations": ["5 days"],
+      "symptoms": ["chest_pain", "shortness_of_breath"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_09",
+    "name": "Right Leg Pain without Swelling",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "எனக்கு வலது கால் வலி மட்டும் இருக்கு, வீக்கம் எதுவும் இல்லை.",
+    "expected_english": "I only have right leg pain, there is no swelling.",
+    "entities": {
+      "numbers": [],
+      "body_sides": ["right"],
+      "durations": [],
+      "symptoms": ["leg_pain"],
+      "negations": ["no swelling"]
+    }
+  },
+  {
+    "id": "SCENARIO_10",
+    "name": "Fever with Chills",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "நேற்று ராத்திரியிலிருந்து கடுமையான காய்ச்சலும் குளிர் நடுக்கமும் இருக்கு.",
+    "expected_english": "I have had high fever and shivering chills since last night.",
+    "entities": {
+      "numbers": [],
+      "body_sides": [],
+      "durations": ["since last night"],
+      "symptoms": ["fever", "chills"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_11",
+    "name": "Back Pain for One Month",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "ஒரு மாசமா கீழ் முதுகு வலி இருக்கு, உட்கார முடியல.",
+    "expected_english": "I have had lower back pain for one month, cannot sit.",
+    "entities": {
+      "numbers": [1],
+      "body_sides": [],
+      "durations": ["1 month"],
+      "symptoms": ["back_pain"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_12",
+    "name": "Dry Cough for One Week",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "ஒரு வாரமாக வறட்டு இருமல் இருக்கிறது, சளி இல்லை.",
+    "expected_english": "I have had a dry cough for one week, no phlegm.",
+    "entities": {
+      "numbers": [1],
+      "body_sides": [],
+      "durations": ["1 week"],
+      "symptoms": ["cough"],
+      "negations": ["no phlegm"]
+    }
+  },
+  {
+    "id": "SCENARIO_13",
+    "name": "Dizziness that Comes and Goes",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "மயக்கம் தொடர்ந்து இல்லை, விட்டு விட்டு வருகிறது.",
+    "expected_english": "The dizziness is not constant, it comes and goes.",
+    "entities": {
+      "numbers": [],
+      "body_sides": [],
+      "durations": [],
+      "symptoms": ["dizziness"],
+      "negations": ["not constant"]
+    }
+  },
+  {
+    "id": "SCENARIO_14",
+    "name": "Urinary Burning Sensation",
+    "dialect": "Formal Tamil",
+    "tamil_speech_text": "இரண்டு நாட்களாக சிறுநீர் கழிக்கும் போது எரிச்சல் இருக்கிறது.",
+    "expected_english": "There has been a burning sensation while urinating for two days.",
+    "entities": {
+      "numbers": [2],
+      "body_sides": [],
+      "durations": ["2 days"],
+      "symptoms": [],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_15",
+    "name": "Pain Scale Rating",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "வலி ரொம்ப அதிகம், பத்துல எட்டு மார்க் அளவுக்கு வலிக்குது.",
+    "expected_english": "The pain is very severe, around 8 out of 10.",
+    "entities": {
+      "numbers": [8, 10],
+      "body_sides": [],
+      "durations": [],
+      "symptoms": [],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_16",
+    "name": "Chronic Diabetes Screen",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "எனக்கு ஐந்து வருஷமா சுகர் இருக்கு, பிபி கிடையாது.",
+    "expected_english": "I have had diabetes for five years, but no high blood pressure.",
+    "entities": {
+      "numbers": [5],
+      "body_sides": [],
+      "durations": ["5 years"],
+      "symptoms": [],
+      "negations": ["no high blood pressure"]
+    }
+  },
+  {
+    "id": "SCENARIO_17",
+    "name": "Throat Pain and Difficulty Swallowing",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "மூன்று நாளா தொண்டை வலி இருக்கு, முழுங்க முடியல.",
+    "expected_english": "I have had a sore throat for three days, difficulty swallowing.",
+    "entities": {
+      "numbers": [3],
+      "body_sides": [],
+      "durations": ["3 days"],
+      "symptoms": ["throat_pain"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_18",
+    "name": "Sleep Loss with No Pain",
+    "dialect": "Colloquial Tamil",
+    "tamil_speech_text": "இரண்டு நாட்களாக தூக்கம் சுத்தமாக இல்லை, ஆனால் உடலில் வலி எதுவும் இல்லை.",
+    "expected_english": "I have had no sleep for two days, but have no pain in the body.",
+    "entities": {
+      "numbers": [2],
+      "body_sides": [],
+      "durations": ["2 days"],
+      "symptoms": [],
+      "negations": ["no sleep", "no pain"]
+    }
+  },
+  {
+    "id": "SCENARIO_19",
+    "name": "Headache and Blurred Vision",
+    "dialect": "Formal Tamil",
+    "tamil_speech_text": "நேற்றிலிருந்து கடுமையான தலைவலியும் கண் பார்வை மங்கலாகவும் உள்ளது.",
+    "expected_english": "Severe headache and blurred vision since yesterday.",
+    "entities": {
+      "numbers": [],
+      "body_sides": [],
+      "durations": ["since yesterday"],
+      "symptoms": ["headache"],
+      "negations": []
+    }
+  },
+  {
+    "id": "SCENARIO_20",
+    "name": "No Past Surgery",
+    "dialect": "Formal Tamil",
+    "tamil_speech_text": "எனக்கு முன்பு எந்த அறுவை சிகிச்சையும் நடந்தது இல்லை.",
+    "expected_english": "I have never had any surgery in the past.",
+    "entities": {
+      "numbers": [],
+      "body_sides": [],
+      "durations": [],
+      "symptoms": [],
+      "negations": ["never had surgery"]
+    }
+  }
+]

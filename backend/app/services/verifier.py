@@ -1,0 +1,218 @@
+import re
+import json
+from pathlib import Path
+from typing import Dict, Any, List, Tuple
+from app.core.config import settings
+
+class VerificationEngine:
+    def __init__(self, dictionary_path: Path = settings.DICTIONARY_PATH):
+        with open(dictionary_path, "r", encoding="utf-8") as f:
+            self.dict_data = json.load(f)
+            
+        self.tamil_digits = self.dict_data["numerals"]["tamil_digits"]
+        self.tamil_words = self.dict_data["numerals"]["tamil_words"]
+        self.english_words = self.dict_data["numerals"]["english_words"]
+        self.tamil_neg_patterns = self.dict_data["negation"]["tamil_patterns"]
+        self.english_neg_patterns = self.dict_data["negation"]["english_patterns"]
+        self.body_sides = self.dict_data["body_sides"]
+        self.temporal_units = self.dict_data["temporal_units"]
+        self.symptoms = self.dict_data["symptoms"]
+        self.allergies = self.dict_data["allergies"]
+
+    def extract_numbers(self, text: str, is_tamil: bool = False) -> List[int]:
+        """Extract all numbers from text, resolving Arabic digits, Tamil numerals, and spelled-out words."""
+        numbers: List[int] = []
+        if not text:
+            return numbers
+            
+        # 1. Arabic digits
+        for match in re.finditer(r"\b\d+\b", text):
+            numbers.append(int(match.group()))
+            
+        # 2. Tamil script digits
+        for char in text:
+            if char in self.tamil_digits:
+                numbers.append(self.tamil_digits[char])
+                
+        # 3. Spelled-out words
+        lower_text = text.lower()
+        if is_tamil:
+            for word, val in self.tamil_words.items():
+                # Word boundary or standalone word in Tamil
+                if re.search(rf"(?:^|\s){re.escape(word)}(?:$|\s|[.,!?])", text):
+                    numbers.append(val)
+        else:
+            for word, val in self.english_words.items():
+                if re.search(rf"\b{re.escape(word)}\b", lower_text):
+                    numbers.append(val)
+                    
+        return sorted(list(set(numbers)))
+
+    def detect_negation(self, text: str, is_tamil: bool = False) -> bool:
+        """Detect negation using Tamil morphological suffixes & keywords or English negative markers."""
+        if not text:
+            return False
+            
+        if is_tamil:
+            for pat in self.tamil_neg_patterns:
+                if pat in text:
+                    return True
+            return False
+        else:
+            lower = text.lower()
+            for pat in self.english_neg_patterns:
+                if re.search(pat, lower):
+                    return True
+            return False
+
+    def extract_body_sides(self, text: str, is_tamil: bool = False) -> List[str]:
+        """Extract directional body side qualifiers (left, right, bilateral)."""
+        found_sides = set()
+        lower = text.lower()
+        for side_key, variants in self.body_sides.items():
+            check_list = variants["tamil"] if is_tamil else variants["english"]
+            for term in check_list:
+                if is_tamil:
+                    if term in text:
+                        found_sides.add(side_key)
+                else:
+                    if re.search(rf"\b{re.escape(term)}\b", lower):
+                        found_sides.add(side_key)
+        return sorted(list(found_sides))
+
+    def extract_symptoms(self, text: str, is_tamil: bool = False) -> List[str]:
+        """Extract standardized symptom keys matching the clinical dictionary."""
+        found = set()
+        lower = text.lower()
+        for sym_key, variants in self.symptoms.items():
+            check_list = variants["tamil"] if is_tamil else variants["english"]
+            for term in check_list:
+                if is_tamil:
+                    if term in text:
+                        found.add(sym_key)
+                else:
+                    if re.search(rf"\b{re.escape(term)}\b", lower):
+                        found.add(sym_key)
+        return sorted(list(found))
+
+    def extract_allergies(self, text: str, is_tamil: bool = False) -> List[str]:
+        """Extract allergy markers."""
+        found = set()
+        lower = text.lower()
+        for allergy_key, variants in self.allergies.items():
+            check_list = variants["tamil"] if is_tamil else variants["english"]
+            for term in check_list:
+                if is_tamil:
+                    if term in text:
+                        found.add(allergy_key)
+                else:
+                    if re.search(rf"\b{re.escape(term)}\b", lower):
+                        found.add(allergy_key)
+        return sorted(list(found))
+
+    def verify_turn(
+        self,
+        source_text: str,
+        target_text: str,
+        source_lang: str = "ta",
+        target_lang: str = "en"
+    ) -> Dict[str, Any]:
+        """
+        Deterministic comparison of medical details between source and translated output.
+        Returns validation status, severity level, flags, and extracted entities.
+        """
+        is_src_tamil = (source_lang == "ta")
+        is_tgt_tamil = (target_lang == "ta")
+
+        # 1. Extract Entities
+        src_numbers = self.extract_numbers(source_text, is_tamil=is_src_tamil)
+        tgt_numbers = self.extract_numbers(target_text, is_tamil=is_tgt_tamil)
+
+        src_negation = self.detect_negation(source_text, is_tamil=is_src_tamil)
+        tgt_negation = self.detect_negation(target_text, is_tamil=is_tgt_tamil)
+
+        src_sides = self.extract_body_sides(source_text, is_tamil=is_src_tamil)
+        tgt_sides = self.extract_body_sides(target_text, is_tamil=is_tgt_tamil)
+
+        src_symptoms = self.extract_symptoms(source_text, is_tamil=is_src_tamil)
+        tgt_symptoms = self.extract_symptoms(target_text, is_tamil=is_tgt_tamil)
+
+        src_allergies = self.extract_allergies(source_text, is_tamil=is_src_tamil)
+        tgt_allergies = self.extract_allergies(target_text, is_tamil=is_tgt_tamil)
+
+        flags: List[Dict[str, str]] = []
+        severity = "NONE"
+
+        # 2. Negation Check (CRITICAL)
+        if src_negation != tgt_negation:
+            flags.append({
+                "field": "NEGATION",
+                "severity": "HIGH",
+                "message": f"Negation mismatch: Source {'is negative' if src_negation else 'is affirmative'}, but translation {'is negative' if tgt_negation else 'is affirmative'}."
+            })
+            severity = "HIGH"
+
+        # 3. Number / Quantity Check (CRITICAL)
+        if set(src_numbers) != set(tgt_numbers):
+            flags.append({
+                "field": "QUANTITY",
+                "severity": "HIGH",
+                "message": f"Quantity mismatch: Source detected {src_numbers}, but translation detected {tgt_numbers}."
+            })
+            severity = "HIGH"
+
+        # 4. Body Side Check (HIGH)
+        if set(src_sides) != set(tgt_sides):
+            flags.append({
+                "field": "BODY_SIDE",
+                "severity": "HIGH",
+                "message": f"Body side discrepancy: Source indicated {src_sides}, but translation has {tgt_sides}."
+            })
+            severity = "HIGH"
+
+        # 5. Symptom Check (MEDIUM)
+        missing_symptoms = set(src_symptoms) - set(tgt_symptoms)
+        if missing_symptoms:
+            flags.append({
+                "field": "SYMPTOM",
+                "severity": "MEDIUM",
+                "message": f"Potential symptom omission: Source mentions {list(missing_symptoms)}, missing in translation."
+            })
+            if severity != "HIGH":
+                severity = "MEDIUM"
+
+        # 6. Allergy Check (HIGH)
+        missing_allergies = set(src_allergies) - set(tgt_allergies)
+        if missing_allergies:
+            flags.append({
+                "field": "ALLERGY",
+                "severity": "HIGH",
+                "message": f"Allergy marker discrepancy: {list(missing_allergies)}."
+            })
+            severity = "HIGH"
+
+        status = "FLAGGED" if flags else "PASS"
+
+        return {
+            "status": status,
+            "severity": severity,
+            "flags": flags,
+            "extracted_entities": {
+                "source": {
+                    "numbers": src_numbers,
+                    "negation": src_negation,
+                    "body_sides": src_sides,
+                    "symptoms": src_symptoms,
+                    "allergies": src_allergies
+                },
+                "target": {
+                    "numbers": tgt_numbers,
+                    "negation": tgt_negation,
+                    "body_sides": tgt_sides,
+                    "symptoms": tgt_symptoms,
+                    "allergies": tgt_allergies
+                }
+            }
+        }
+
+verifier = VerificationEngine()

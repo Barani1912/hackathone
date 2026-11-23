@@ -1,0 +1,33 @@
+# Environment & Secrets
+.env
+.env*.local
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+backend/venv/
+venv/
+.pytest_cache/
+backend/.pytest_cache/
+backend/temp/*
+!backend/temp/.gitkeep
+
+# Node & Expo
+node_modules/
+frontend/node_modules/
+.expo/
+frontend/.expo/
+dist/
+web-build/
+*.tsbuildinfo
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS
+.DS_Store
+Thumbs.db
