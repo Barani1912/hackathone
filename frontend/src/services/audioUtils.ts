@@ -1,4 +1,10 @@
-import { Audio, AVPlaybackStatus } from 'expo-av';
+import {
+  AudioModule,
+  createAudioPlayer,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  RecordingPresets,
+} from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 
 export interface RecordingResult {
@@ -8,62 +14,65 @@ export interface RecordingResult {
   durationMs: number;
 }
 
-let currentRecording: Audio.Recording | null = null;
+let currentRecorder: any = null;
+let currentPlayer: any = null;
 
 /**
  * Request microphone permission (must be called before first recording).
  */
 export const requestMicPermission = async (): Promise<boolean> => {
-  const { status } = await Audio.requestPermissionsAsync();
-  return status === 'granted';
+  try {
+    const { status } = await requestRecordingPermissionsAsync();
+    return status === 'granted';
+  } catch (err) {
+    console.warn('Microphone permission request error:', err);
+    return false;
+  }
 };
 
 /**
- * Start capturing audio. Returns the recording object.
+ * Start capturing audio. Returns the recorder instance.
  * Max recording time enforced externally via timer.
  */
-export const startRecording = async (): Promise<Audio.Recording> => {
+export const startRecording = async (): Promise<any> => {
   // Stop any in-progress recording first
-  if (currentRecording) {
+  if (currentRecorder) {
     await stopRecording();
   }
 
-  await Audio.setAudioModeAsync({
-    allowsRecordingIOS: true,
-    playsInSilentModeIOS: true,
+  await setAudioModeAsync({
+    allowsRecording: true,
+    playsInSilentMode: true,
   });
 
-  const { recording } = await Audio.Recording.createAsync(
-    Audio.RecordingOptionsPresets.HIGH_QUALITY,
-  );
-  currentRecording = recording;
-  return recording;
+  const recorder = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
+  await recorder.prepareToRecordAsync();
+  recorder.record();
+  currentRecorder = recorder;
+  return recorder;
 };
 
 /**
  * Stop recording and return base64-encoded audio + URI.
  */
 export const stopRecording = async (): Promise<RecordingResult | null> => {
-  if (!currentRecording) return null;
+  if (!currentRecorder) return null;
 
-  const rec = currentRecording;
-  currentRecording = null;
+  const rec = currentRecorder;
+  currentRecorder = null;
 
-  await rec.stopAndUnloadAsync();
+  try {
+    await rec.stop();
+  } catch {}
 
-  await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+  try {
+    await setAudioModeAsync({ allowsRecording: false });
+  } catch {}
 
-  const uri = rec.getURI();
+  const uri = rec.uri;
   if (!uri) return null;
 
-  // Duration from the last known status
-  let durationMs = 0;
-  try {
-    const status = await rec.getStatusAsync();
-    durationMs = (status as any).durationMillis ?? 0;
-  } catch {
-    durationMs = 0;
-  }
+  const durationMs = Math.round((rec.currentTime || 0) * 1000);
 
   const base64 = await FileSystem.readAsStringAsync(uri, {
     encoding: FileSystem.EncodingType.Base64,
@@ -82,35 +91,41 @@ export const stopRecording = async (): Promise<RecordingResult | null> => {
  * Used to play TTS output returned by the backend.
  */
 export const playBase64Audio = async (base64: string, _mimeType: string = 'audio/wav'): Promise<void> => {
-  const tmpUri = (FileSystem.cacheDirectory ?? '') + 'tts_playback_' + Date.now() + '.wav';
-  await FileSystem.writeAsStringAsync(tmpUri, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-
-  const { sound } = await Audio.Sound.createAsync(
-    { uri: tmpUri },
-    { shouldPlay: true },
-  );
-
-  sound.setOnPlaybackStatusUpdate((status: AVPlaybackStatus) => {
-    if (status.isLoaded && status.didJustFinish) {
-      sound.unloadAsync();
+  try {
+    if (currentPlayer) {
+      try { currentPlayer.pause(); } catch {}
+      currentPlayer = null;
     }
-  });
+
+    const tmpUri = (FileSystem.cacheDirectory ?? '') + 'tts_playback_' + Date.now() + '.wav';
+    await FileSystem.writeAsStringAsync(tmpUri, base64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+
+    const player = createAudioPlayer({ uri: tmpUri });
+    currentPlayer = player;
+    player.play();
+  } catch (err) {
+    console.warn('playBase64Audio error:', err);
+  }
 };
 
 /**
  * Play a local asset URI (for predefined offline questions).
  */
-export const playLocalAudio = async (assetUri: string | number): Promise<Audio.Sound> => {
-  const { sound } = await Audio.Sound.createAsync(
-    typeof assetUri === 'number' ? assetUri : { uri: assetUri },
-    { shouldPlay: true },
-  );
-  sound.setOnPlaybackStatusUpdate((status: AVPlaybackStatus) => {
-    if (status.isLoaded && status.didJustFinish) {
-      sound.unloadAsync();
+export const playLocalAudio = async (assetUri: string | number): Promise<any> => {
+  try {
+    if (currentPlayer) {
+      try { currentPlayer.pause(); } catch {}
+      currentPlayer = null;
     }
-  });
-  return sound;
+
+    const player = createAudioPlayer(assetUri);
+    currentPlayer = player;
+    player.play();
+    return player;
+  } catch (err) {
+    console.warn('playLocalAudio error:', err);
+    return null;
+  }
 };
