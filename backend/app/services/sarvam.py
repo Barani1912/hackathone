@@ -1,7 +1,10 @@
 import uuid
 import logging
 from typing import Dict, Any, Optional, List
-from sarvamai import AsyncSarvamAI
+try:
+    from sarvamai import AsyncSarvamAI
+except ImportError:
+    AsyncSarvamAI = None
 from app.core.config import settings
 from app.services.budget import budget_guard
 
@@ -20,10 +23,10 @@ class SarvamClient:
     def __init__(self):
         self.api_key = settings.SARVAM_API_KEY
         self.base_url = settings.SARVAM_BASE_URL
-        self.is_mock = not bool(self.api_key)
-        self.client: Optional[AsyncSarvamAI] = None
+        self.is_mock = not bool(self.api_key) or AsyncSarvamAI is None
+        self.client: Optional[Any] = None
         
-        if not self.is_mock:
+        if not self.is_mock and AsyncSarvamAI is not None:
             self.client = AsyncSarvamAI(api_subscription_key=self.api_key)
 
     def _mock_stt(self, language_code: str, estimated_duration_sec: float) -> Dict[str, Any]:
