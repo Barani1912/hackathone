@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  SafeAreaView, Alert, ActivityIndicator, Modal, TextInput,
+  Alert, ActivityIndicator, Modal, TextInput,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Colors } from '../constants/colors';
 import { MicButton, RecordingState } from '../components/MicButton';
@@ -26,6 +28,7 @@ type Props = {
 const MAX_RECORD_SECS = 15;
 
 export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
   const [patientState, setPatientState] = useState<RecordingState>('idle');
   const [doctorState, setDoctorState] = useState<RecordingState>('idle');
   const [turns, setTurns] = useState<Turn[]>(getState().turns);
@@ -258,19 +261,26 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
   const flaggedCount = turns.filter((t) => t.verification_status === 'FLAGGED').length;
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="light" />
+    <View style={styles.container}>
+      <StatusBar style="dark" />
 
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <View>
-          <Text style={styles.topTitle}>Patient #{patientNumber}</Text>
-          <Text style={styles.topSub}>Active Consultation (RAM Session)</Text>
+      {/* Top Bar with Safe Inset Protection */}
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
+        <View style={styles.topLeft}>
+          <View style={styles.patientBadge}>
+            <Ionicons name="medical" size={14} color={Colors.primary} />
+            <Text style={styles.patientBadgeText}>Patient #{patientNumber}</Text>
+          </View>
+          <Text style={styles.topSub}>Active OPD RAM Session • DPDP Compliant</Text>
         </View>
+
         <View style={styles.topRight}>
-          <Text style={styles.costLabel}>₹{totalCost.toFixed(4)}</Text>
+          <View style={styles.costBadge}>
+            <Text style={styles.costLabel}>₹{totalCost.toFixed(4)}</Text>
+          </View>
           {isAnyRecording && (
             <View style={styles.timerBadge}>
+              <View style={styles.pulsingDot} />
               <Text style={styles.timerText}>{MAX_RECORD_SECS - recordTimerSecs}s</Text>
             </View>
           )}
@@ -280,9 +290,9 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       {/* Safety Alert Banner */}
       {flaggedCount > 0 && (
         <View style={styles.safetyAlertBanner}>
-          <Text style={styles.safetyAlertIcon}>⚠</Text>
+          <Ionicons name="warning-outline" size={16} color={Colors.flagged} />
           <Text style={styles.safetyAlertText}>
-            {flaggedCount} turn{flaggedCount > 1 ? 's' : ''} flagged for clinical verification mismatch. Tap card to review.
+            {flaggedCount} turn{flaggedCount > 1 ? 's' : ''} flagged for clinical safety verification.
           </Text>
         </View>
       )}
@@ -290,20 +300,28 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       {/* Permission warning */}
       {permissionGranted === false && (
         <View style={styles.permWarning}>
+          <Ionicons name="alert-circle-outline" size={16} color={Colors.danger} />
           <Text style={styles.permWarningText}>
-            ⚠ Microphone permission denied. Grant access in device settings to record audio.
+            Microphone permission denied. Grant access in device settings to record.
           </Text>
         </View>
       )}
 
       {/* Turn cards list */}
-      <ScrollView ref={scrollRef} style={styles.turnList} contentContainerStyle={styles.turnListContent}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.turnList}
+        contentContainerStyle={styles.turnListContent}
+        showsVerticalScrollIndicator={false}
+      >
         {turns.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>🎙</Text>
-            <Text style={styles.emptyText}>Ready for Consultation</Text>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="chatbubbles-outline" size={40} color={Colors.primary} />
+            </View>
+            <Text style={styles.emptyText}>Ready for Spoken Consultation</Text>
             <Text style={styles.emptySubtext}>
-              Tap the green button for Patient (Tamil) or blue for Doctor (English).
+              Tap "Patient Speaking" for Tamil patient voice or "Doctor Speaking" for English doctor voice.
             </Text>
           </View>
         ) : (
@@ -319,81 +337,79 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         )}
       </ScrollView>
 
-      {/* Controls */}
-      <View style={styles.controls}>
-        {/* Mic buttons */}
+      {/* Bottom Controls Area with Safe Bottom Inset */}
+      <View style={[styles.controls, { paddingBottom: Math.max(insets.bottom, 12) + 6 }]}>
+        {/* Dual Mic Action Buttons */}
         <View style={styles.micRow}>
-          <View style={styles.micWrap}>
-            <MicButton
-              label="Patient Speaking"
-              speakerType="patient"
-              state={patientState}
-              onPress={handlePatientPress}
-              disabled={doctorState === 'recording' || generating}
-            />
-          </View>
-          <View style={styles.micWrap}>
-            <MicButton
-              label="Doctor Speaking"
-              speakerType="doctor"
-              state={doctorState}
-              onPress={handleDoctorPress}
-              disabled={patientState === 'recording' || generating}
-            />
-          </View>
+          <MicButton
+            label="Patient Speaking"
+            sublabel="Tamil Voice → English"
+            speakerType="patient"
+            state={patientState}
+            onPress={handlePatientPress}
+            disabled={doctorState === 'recording' || generating}
+          />
+          <MicButton
+            label="Doctor Speaking"
+            sublabel="English Voice → Tamil"
+            speakerType="doctor"
+            state={doctorState}
+            onPress={handleDoctorPress}
+            disabled={patientState === 'recording' || generating}
+          />
         </View>
 
-        {/* Secondary buttons */}
-        <View style={styles.secondaryRow}>
-          <TouchableOpacity
-            style={styles.predefinedBtn}
-            onPress={() => setDrawerVisible(true)}
-            disabled={isAnyRecording}
-          >
-            <Text style={styles.predefinedBtnText}>📋 Ask Predefined Intake Question (0 Cost)</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Summary button */}
+        {/* Predefined Questions Drawer CTA */}
         <TouchableOpacity
-          style={[styles.summaryBtn, (generating || isAnyRecording) && styles.summaryBtnDisabled]}
+          style={styles.predefinedBtn}
+          onPress={() => setDrawerVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="list-outline" size={18} color={Colors.primaryDark} />
+          <Text style={styles.predefinedBtnText}>Ask Predefined Intake Question (0 Cost)</Text>
+        </TouchableOpacity>
+
+        {/* Generate Summary CTA */}
+        <TouchableOpacity
+          style={[styles.summaryBtn, (generating || turns.length === 0) && styles.summaryBtnDisabled]}
           onPress={handleGenerateSummary}
-          disabled={generating || isAnyRecording}
+          disabled={generating || turns.length === 0}
+          activeOpacity={0.85}
         >
           {generating ? (
-            <ActivityIndicator color="#000" />
+            <ActivityIndicator color="#FFFFFF" size="small" />
           ) : (
-            <Text style={styles.summaryBtnText}>✦ Generate AI Summary &amp; Complete</Text>
+            <>
+              <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.summaryBtnText}>Generate Clinical Summary & Complete</Text>
+            </>
           )}
         </TouchableOpacity>
 
-        {/* Disclaimer */}
         <Text style={styles.disclaimer}>
-          Communication aid only — Not for medical diagnosis or triage
+          Non-diagnostic clinical communication aid • All RAM data purged upon session completion
         </Text>
       </View>
 
-      {/* Predefined drawer */}
+      {/* Predefined Questions Sheet */}
       <PredefinedDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
 
-      {/* Edit / Correct Turn Modal */}
-      <Modal
-        visible={editingTurn !== null}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setEditingTurn(null)}
-      >
+      {/* Manual Turn Correction Modal */}
+      <Modal visible={Boolean(editingTurn)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>✏️ Edit &amp; Correct Turn</Text>
+              <View style={styles.modalTitleGroup}>
+                <Ionicons name="create-outline" size={18} color={Colors.primary} />
+                <Text style={styles.modalTitle}>Edit Spoken Turn</Text>
+              </View>
               <TouchableOpacity onPress={() => setEditingTurn(null)}>
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Ionicons name="close" size={20} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.modalSub}>
-              Fix speech recognition typos or adjust medical phrasing. For doctor turns, Tamil audio will be re-synthesized for the patient.
+              Correct any speech recognition mismatch. The system will re-translate and update clinical notes.
             </Text>
 
             <TextInput
@@ -401,8 +417,8 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
               value={editText}
               onChangeText={setEditText}
               multiline
-              numberOfLines={4}
-              placeholder="Edit recognized text…"
+              autoFocus
+              placeholder="Enter corrected speech text…"
               placeholderTextColor={Colors.textMuted}
             />
 
@@ -410,6 +426,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setEditingTurn(null)}
+                disabled={isSavingCorrection}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
@@ -420,111 +437,243 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
                 disabled={isSavingCorrection}
               >
                 {isSavingCorrection ? (
-                  <ActivityIndicator color="#fff" size="small" />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalSaveText}>Save &amp; Re-Translate</Text>
+                  <Text style={styles.modalSaveText}>Save & Re-translate</Text>
                 )}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.bg },
+  container: {
+    flex: 1,
+    backgroundColor: Colors.bg,
+  },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
     backgroundColor: Colors.bgCard,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
   },
-  topTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
-  topSub: { fontSize: 11, color: Colors.textMuted },
-  topRight: { alignItems: 'flex-end', gap: 4 },
-  costLabel: { fontSize: 12, color: Colors.amber, fontWeight: '600' },
+  topLeft: {
+    gap: 3,
+  },
+  patientBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  patientBadgeText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.3,
+  },
+  topSub: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  topRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  costBadge: {
+    backgroundColor: Colors.primaryMuted,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  costLabel: {
+    fontSize: 12,
+    color: Colors.primaryDark,
+    fontWeight: '700',
+  },
   timerBadge: {
-    backgroundColor: Colors.danger,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.dangerLight,
+    borderWidth: 1,
+    borderColor: '#FECACA',
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  timerText: { fontSize: 11, color: '#fff', fontWeight: '700' },
+  pulsingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.danger,
+  },
+  timerText: {
+    fontSize: 11,
+    color: Colors.danger,
+    fontWeight: '700',
+  },
   safetyAlertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#3b2505',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    backgroundColor: Colors.flaggedLight,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.amber,
+    borderBottomColor: Colors.flaggedBorder,
     gap: 8,
   },
-  safetyAlertIcon: { fontSize: 15, color: Colors.amber },
-  safetyAlertText: { fontSize: 12, color: Colors.amber, fontWeight: '600', flex: 1 },
-  permWarning: {
-    backgroundColor: '#7c2d12',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.danger,
+  safetyAlertText: {
+    fontSize: 12,
+    color: Colors.flagged,
+    fontWeight: '600',
+    flex: 1,
   },
-  permWarningText: { fontSize: 12, color: '#fca5a5' },
-  turnList: { flex: 1 },
-  turnListContent: { paddingVertical: 10, flexGrow: 1 },
-  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
-  emptyIcon: { fontSize: 48, marginBottom: 12 },
-  emptyText: { fontSize: 18, color: Colors.textSecondary, fontWeight: '600', marginBottom: 6 },
-  emptySubtext: { fontSize: 13, color: Colors.textMuted, textAlign: 'center', paddingHorizontal: 40 },
+  permWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.dangerLight,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#FECACA',
+    gap: 8,
+  },
+  permWarningText: {
+    fontSize: 12,
+    color: Colors.danger,
+    flex: 1,
+    fontWeight: '500',
+  },
+  turnList: {
+    flex: 1,
+  },
+  turnListContent: {
+    paddingVertical: 10,
+    flexGrow: 1,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    paddingHorizontal: 32,
+  },
+  emptyIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 17,
+    color: Colors.textPrimary,
+    fontWeight: '700',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  emptySubtext: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
   controls: {
     backgroundColor: Colors.bgCard,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 10,
+    gap: 10,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  micRow: {
+    flexDirection: 'row',
     gap: 10,
   },
-  micRow: { flexDirection: 'row', gap: 10 },
-  micWrap: { flex: 1 },
-  secondaryRow: { flexDirection: 'row', gap: 10 },
   predefinedBtn: {
-    flex: 1,
-    backgroundColor: Colors.bgCardAlt,
-    borderRadius: 10,
-    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  predefinedBtnText: { fontSize: 13, color: Colors.textSecondary, fontWeight: '600' },
-  summaryBtn: {
-    backgroundColor: Colors.amber,
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.primaryMuted,
     borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
   },
-  summaryBtnDisabled: { opacity: 0.5 },
-  summaryBtnText: { fontSize: 15, fontWeight: '800', color: '#000' },
-  disclaimer: { fontSize: 10, color: Colors.textMuted, textAlign: 'center' },
+  predefinedBtnText: {
+    fontSize: 13,
+    color: Colors.primaryDark,
+    fontWeight: '700',
+  },
+  summaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.doctor,
+    borderRadius: 12,
+    paddingVertical: 15,
+    shadowColor: Colors.doctor,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  summaryBtnDisabled: {
+    opacity: 0.5,
+  },
+  summaryBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  disclaimer: {
+    fontSize: 10.5,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginTop: 2,
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
     justifyContent: 'center',
     padding: 20,
   },
   modalContainer: {
     backgroundColor: Colors.bgCard,
-    borderRadius: 14,
-    padding: 18,
+    borderRadius: 18,
+    padding: 20,
     borderWidth: 1,
     borderColor: Colors.border,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 6,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -532,12 +681,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
-  modalCloseText: { fontSize: 18, color: Colors.textSecondary },
-  modalSub: { fontSize: 12, color: Colors.textMuted, marginBottom: 14, lineHeight: 17 },
+  modalTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  modalSub: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginBottom: 14,
+    lineHeight: 17,
+  },
   modalInput: {
     backgroundColor: Colors.bgCardAlt,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.border,
     color: Colors.textPrimary,
@@ -559,13 +721,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  modalCancelText: { fontSize: 13, color: Colors.textSecondary },
+  modalCancelText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    fontWeight: '600',
+  },
   modalSaveBtn: {
-    backgroundColor: Colors.doctor,
+    backgroundColor: Colors.primary,
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 8,
   },
-  modalSaveDisabled: { opacity: 0.5 },
-  modalSaveText: { fontSize: 13, color: '#fff', fontWeight: '700' },
+  modalSaveDisabled: {
+    opacity: 0.5,
+  },
+  modalSaveText: {
+    fontSize: 13,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
 });

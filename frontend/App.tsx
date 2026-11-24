@@ -21,7 +21,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <NavigationContainer>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Stack.Navigator
           initialRouteName="Queue"
           screenOptions={{
@@ -35,7 +35,7 @@ export default function App() {
           <Stack.Screen
             name="Queue"
             component={QueueScreen}
-            options={{ title: '🏥 VoiceBridge OPD', headerShown: false }}
+            options={{ title: 'VoiceBridge OPD', headerShown: false }}
           />
           <Stack.Screen
             name="Consultation"
@@ -45,7 +45,10 @@ export default function App() {
           <Stack.Screen
             name="Summary"
             component={SummaryScreen}
-            options={{ title: 'AI Summary' }}
+            options={{
+              title: 'Clinical Summary',
+              headerShown: false,
+            }}
           />
         </Stack.Navigator>
       </NavigationContainer>
