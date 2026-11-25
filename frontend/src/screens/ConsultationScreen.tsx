@@ -217,10 +217,13 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     if (!editingTurn || !editText.trim()) return;
     setIsSavingCorrection(true);
     try {
-      const res = await correctTurn(sessionId, editingTurn.turn_id, editText.trim());
+      const targetLang = editingTurn.speaker === 'doctor' ? 'ta' : 'en';
+      const res = await correctTurn(sessionId, editingTurn.turn_id, editText.trim(), targetLang);
       updateTurn(editingTurn.turn_id, {
         source_text: editText.trim(),
         target_text: res.updated_text || editingTurn.target_text,
+        verification_status: res.verification_status ?? editingTurn.verification_status,
+        flags: res.flags ?? editingTurn.flags,
         tts_audio_b64: res.tts_audio_b64 || editingTurn.tts_audio_b64,
         cost_inr: (editingTurn.cost_inr || 0) + (res.cost_inr || 0),
         is_manually_corrected: true,
@@ -228,7 +231,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       setTurns([...getState().turns]);
       setTotalCost(getState().totalCostInr);
 
-      if (res.tts_audio_b64) {
+      if (editingTurn.speaker === 'doctor' && res.tts_audio_b64) {
         playBase64Audio(res.tts_audio_b64, 'audio/wav').catch(() => {});
       }
       setEditingTurn(null);
@@ -276,15 +279,12 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
               <Ionicons name="arrow-back" size={18} color={Colors.textPrimary} />
             </TouchableOpacity>
             <Ionicons name="medical" size={14} color={Colors.primary} />
-            <Text style={styles.patientBadgeText}>Patient #{patientNumber}</Text>
+            <Text style={styles.patientBadgeText}>Consultation</Text>
           </View>
-          <Text style={styles.topSub}>Active OPD RAM Session • DPDP Compliant</Text>
+          <Text style={styles.topSub}>Tamil ↔ English • Ephemeral Session</Text>
         </View>
 
         <View style={styles.topRight}>
-          <View style={styles.costBadge}>
-            <Text style={styles.costLabel}>₹{Number(totalCost ?? 0).toFixed(4)}</Text>
-          </View>
           {isAnyRecording && (
             <View style={styles.timerBadge}>
               <View style={styles.pulsingDot} />
@@ -373,7 +373,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={0.8}
         >
           <Ionicons name="list-outline" size={18} color={Colors.primaryDark} />
-          <Text style={styles.predefinedBtnText}>Ask Predefined Intake Question (0 Cost)</Text>
+          <Text style={styles.predefinedBtnText}>Ask Predefined Questions</Text>
         </TouchableOpacity>
 
         {/* Generate Summary CTA */}
@@ -534,6 +534,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.danger,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   safetyAlertBanner: {
     flexDirection: 'row',

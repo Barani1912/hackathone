@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   Alert, ActivityIndicator, ScrollView,
@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Colors } from '../constants/colors';
-import { startSession, getBudgetStatus, BudgetStatus } from '../services/api';
+import { startSession } from '../services/api';
 import { initSession, getState } from '../store/sessionStore';
 import { PredefinedDrawer } from '../components/PredefinedDrawer';
 import { RootStackParamList } from '../../App';
@@ -20,33 +20,14 @@ type Props = {
 export const QueueScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(false);
-  const [budget, setBudget] = useState<BudgetStatus | null>(null);
-  const [patientNumber, setPatientNumber] = useState(getState().patientNumber + 1);
   const [drawerVisible, setDrawerVisible] = useState(false);
-
-  useEffect(() => {
-    const fetchBudget = async () => {
-      try {
-        const b = await getBudgetStatus();
-        setBudget(b);
-      } catch {
-        // Backend unavailable or cold-starting; silently skip budget pill
-      }
-    };
-    fetchBudget();
-
-    const timer = setInterval(() => {
-      setPatientNumber(getState().patientNumber + 1);
-    }, 2000);
-    return () => clearInterval(timer);
-  }, []);
 
   const handleStart = async () => {
     if (loading) return;
     setLoading(true);
     try {
       const session = await startSession();
-      initSession(session.session_id, session.patient_number ?? patientNumber);
+      initSession(session.session_id, session.patient_number ?? getState().patientNumber + 1);
       navigation.navigate('Consultation');
     } catch (err: any) {
       const msg = err?.response?.data?.detail ?? err?.message ?? 'Could not reach backend';
@@ -56,17 +37,11 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-  const totalCostInr = Number(budget?.total_cost_inr ?? 0);
-  const ceilingInr = Number(budget?.budget_ceiling_inr ?? 400);
-  const budgetPct = Math.min(Number(budget?.percentage_used ?? 0), 100);
-  const budgetColor =
-    budgetPct > 80 ? Colors.danger : budgetPct > 60 ? Colors.flagged : Colors.primary;
-
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {/* Top Navigation Bar */}
+      {/* Clean Brand Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + 8 }]}>
         <View style={styles.brandRow}>
           <View style={styles.brandIcon}>
@@ -78,9 +53,9 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
 
-        <View style={styles.patientPill}>
+        <View style={styles.statusPill}>
           <View style={styles.activeDot} />
-          <Text style={styles.patientPillText}>Patient #{patientNumber}</Text>
+          <Text style={styles.statusPillText}>Ready</Text>
         </View>
       </View>
 
@@ -93,7 +68,7 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.heroCard}>
           <Text style={styles.heroTitle}>Two-Way Voice Translation</Text>
           <Text style={styles.heroSub}>
-            Tap a speaker below to start a live Tamil ↔ English consultation immediately.
+            Tap a speaker below to start a live Tamil ↔ English consultation.
           </Text>
 
           {/* Direct Tamil <-> English Action Buttons */}
@@ -147,14 +122,14 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
               <ActivityIndicator color={Colors.primaryDark} size="small" />
             ) : (
               <>
-                <Text style={styles.startFullLabel}>Open Consultation Workspace</Text>
+                <Text style={styles.startFullLabel}>Open Consultation</Text>
                 <Ionicons name="arrow-forward" size={18} color={Colors.primaryDark} />
               </>
             )}
           </TouchableOpacity>
         </View>
 
-        {/* Instant Offline Predefined Questions Access */}
+        {/* Instant Predefined Questions Access */}
         <TouchableOpacity
           style={styles.quickQuestionsCard}
           onPress={() => setDrawerVisible(true)}
@@ -165,54 +140,25 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
               <Ionicons name="chatbubbles-outline" size={22} color={Colors.primary} />
             </View>
             <View style={styles.quickTextGroup}>
-              <Text style={styles.quickTitle}>Predefined Tamil Questions</Text>
+              <Text style={styles.quickTitle}>Ask Predefined Questions</Text>
               <Text style={styles.quickSub}>
-                22 instant clinical intake phrases • Works offline at 0 cost
+                Tap an English clinical question to speak it in Tamil
               </Text>
             </View>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
         </TouchableOpacity>
-
-        {/* Safety & Budget Strip */}
-        {budget && (
-          <View style={styles.budgetCard}>
-            <View style={styles.budgetHeader}>
-              <View style={styles.budgetTitleRow}>
-                <Ionicons name="wallet-outline" size={14} color={Colors.textSecondary} />
-                <Text style={styles.budgetLabel}>Session API Usage</Text>
-              </View>
-              <Text style={[styles.budgetValue, { color: budgetColor }]}>
-                ₹{totalCostInr.toFixed(2)} / ₹{ceilingInr}
-              </Text>
-            </View>
-            <View style={styles.budgetTrack}>
-              <View
-                style={[
-                  styles.budgetFill,
-                  { width: `${budgetPct}%` as any, backgroundColor: budgetColor },
-                ]}
-              />
-            </View>
-            {budget.is_locked && (
-              <View style={styles.lockedRow}>
-                <Ionicons name="lock-closed" size={12} color={Colors.danger} />
-                <Text style={styles.lockedWarning}>Budget limit reached</Text>
-              </View>
-            )}
-          </View>
-        )}
       </ScrollView>
 
       {/* Quiet DPDP Compliance Footer */}
       <View style={[styles.disclaimer, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
         <Ionicons name="shield-checkmark-outline" size={13} color={Colors.textMuted} />
         <Text style={styles.disclaimerText}>
-          RAM-only ephemeral sessions • Auto-wiped on completion
+          Private • Ephemeral in-memory session
         </Text>
       </View>
 
-      {/* Direct Offline Questions Sheet */}
+      {/* Direct Questions Sheet */}
       <PredefinedDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
     </View>
   );
@@ -259,7 +205,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontWeight: '500',
   },
-  patientPill: {
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.primaryMuted,
@@ -276,7 +222,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
     backgroundColor: Colors.verified,
   },
-  patientPillText: {
+  statusPillText: {
     fontSize: 12,
     color: Colors.primaryDark,
     fontWeight: '700',
@@ -425,55 +371,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     lineHeight: 16,
-  },
-  budgetCard: {
-    backgroundColor: Colors.bgCard,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  budgetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  budgetTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  budgetLabel: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  budgetValue: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  budgetTrack: {
-    height: 5,
-    backgroundColor: Colors.bgCardAlt,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  budgetFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  lockedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-    justifyContent: 'center',
-  },
-  lockedWarning: {
-    fontSize: 11,
-    color: Colors.danger,
-    fontWeight: '600',
   },
   disclaimer: {
     flexDirection: 'row',

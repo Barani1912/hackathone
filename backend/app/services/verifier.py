@@ -91,7 +91,7 @@ class VerificationEngine:
                     if term in text:
                         found.add(sym_key)
                 else:
-                    if re.search(rf"\b{re.escape(term)}\b", lower):
+                    if re.search(rf"\b{re.escape(term)}(?:s|es)?\b", lower):
                         found.add(sym_key)
         return sorted(list(found))
 

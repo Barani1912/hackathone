@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { enableScreens } from 'react-native-screens';
 import { NavigationContainer } from '@react-navigation/native';
@@ -79,13 +79,9 @@ export default function App() {
     ...Ionicons.font,
   });
 
-  // Guard initial render until native fonts are ready or font error logged
+  // Guard initial render with clean white canvas until native fonts are ready (no spinner flash)
   if (!fontsLoaded && !fontError) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
-    );
+    return <View style={styles.loadingContainer} />;
   }
 
   return (
@@ -137,9 +133,7 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: Colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: Colors.bgCard,
   },
   errorContainer: {
     flex: 1,

@@ -112,7 +112,7 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.headerTitleGroup}>
           <Text style={styles.headerTitle}>AI Clinical Summary</Text>
-          <Text style={styles.headerSub}>Patient #{state.patientNumber} • Ephemeral Memory</Text>
+          <Text style={styles.headerSub}>Ephemeral Clinical Notes</Text>
         </View>
 
         <View style={styles.headerSpacer} />
@@ -175,7 +175,6 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
         {/* Session Metrics */}
         <View style={styles.statsRow}>
           <StatBox label="Total Turns" value={String(summary.total_turns ?? 0)} />
-          <StatBox label="Session Cost" value={`₹${Number(summary.session_cost_inr ?? 0).toFixed(4)}`} />
           <StatBox label="Generated" value={summary.generated_at ? new Date(summary.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'} />
         </View>
 

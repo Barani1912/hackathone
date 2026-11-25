@@ -237,39 +237,96 @@ async def doctor_speech_intake(
 async def correct_turn(payload: CorrectionRequest):
     """
     Flow D: Manual Correction.
-    Allows editing misrecognized or mis-translated text and regenerates TTS.
+    Re-translates edited source text (English -> Tamil for doctor, Tamil -> English for patient),
+    re-runs safety verification, and regenerates Tamil TTS when speaker is doctor.
     """
     turn = session_store.get_turn(payload.turn_id)
     if not turn:
         raise HTTPException(status_code=404, detail="Turn not found in active session.")
 
+    speaker = turn.get("speaker", "doctor" if payload.target_language == "ta" else "patient")
     new_audio_url = turn.get("audio_url", "")
-    tts_audio_b64 = turn.get("tts_audio_b64", "")
+    tts_audio_b64 = ""
     cost = 0.0
 
-    if payload.regenerate_audio and payload.target_language == "ta":
-        tts_res = await sarvam_client.text_to_speech(payload.corrected_text, target_lang="ta-IN")
-        new_audio_url = tts_res.get("audio_url", new_audio_url)
-        tts_audio_b64 = tts_res.get("audio_base64", tts_audio_b64)
-        cost = tts_res.get("cost_inr", 0.0)
+    if speaker == "doctor":
+        # Doctor edited English text -> translate to Tamil, verify, and synthesize Tamil audio
+        trans_res = await sarvam_client.translate_text(
+            payload.corrected_text,
+            source_lang="en-IN",
+            target_lang="ta-IN"
+        )
+        translated_text = trans_res["translated_text"]
+        cost += trans_res.get("cost_inr", 0.0)
 
-    updates = {
-        "corrected_text": payload.corrected_text,
-        "audio_url": new_audio_url,
-        "tts_audio_b64": tts_audio_b64,
-        "is_manually_corrected": True
-    }
+        back_trans = await sarvam_client.translate_text(
+            translated_text,
+            source_lang="ta-IN",
+            target_lang="en-IN"
+        )
+        cost += back_trans.get("cost_inr", 0.0)
+
+        verification_res = verifier.verify_turn(
+            source_text=payload.corrected_text,
+            target_text=back_trans["translated_text"],
+            source_lang="en",
+            target_lang="en"
+        )
+
+        if payload.regenerate_audio:
+            tts_res = await sarvam_client.text_to_speech(translated_text, target_lang="ta-IN")
+            new_audio_url = tts_res.get("audio_url", new_audio_url)
+            tts_audio_b64 = tts_res.get("audio_base64", "")
+            cost += tts_res.get("cost_inr", 0.0)
+
+        updates = {
+            "english_transcript": payload.corrected_text,
+            "tamil_text": translated_text,
+            "back_translation": back_trans["translated_text"],
+            "verification": verification_res,
+            "corrected_text": payload.corrected_text,
+            "audio_url": new_audio_url,
+            "tts_audio_b64": tts_audio_b64,
+            "is_manually_corrected": True
+        }
+    else:
+        # Patient edited Tamil text -> translate to English and verify
+        trans_res = await sarvam_client.translate_text(
+            payload.corrected_text,
+            source_lang="ta-IN",
+            target_lang="en-IN"
+        )
+        translated_text = trans_res["translated_text"]
+        cost += trans_res.get("cost_inr", 0.0)
+
+        verification_res = verifier.verify_turn(
+            source_text=payload.corrected_text,
+            target_text=translated_text,
+            source_lang="ta",
+            target_lang="en"
+        )
+
+        updates = {
+            "tamil_transcript": payload.corrected_text,
+            "english_text": translated_text,
+            "verification": verification_res,
+            "corrected_text": payload.corrected_text,
+            "is_manually_corrected": True
+        }
+
     session_store.update_turn(payload.turn_id, updates)
 
     return {
         "turn_id": payload.turn_id,
         "status": "CORRECTED",
         "is_manually_corrected": True,
-        "updated_text": payload.corrected_text,
+        "updated_text": translated_text,
+        "verification_status": verification_res.get("status", "PASS"),
+        "flags": verification_res.get("flags", []),
         "audio_url": new_audio_url,
         "tts_audio_b64": tts_audio_b64,
-        "regeneration_cost_inr": cost,
-        "cost_inr": cost
+        "regeneration_cost_inr": round(cost, 4),
+        "cost_inr": round(cost, 4)
     }
 
 @router.get("/questions/predefined")

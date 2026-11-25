@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
   ScrollView, ActivityIndicator,
@@ -25,26 +25,40 @@ const CATEGORIES: CategoryKey[] = [
 
 export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onClose }) => {
   const insets = useSafeAreaInsets();
-  const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('intake');
+  const lastVariationRef = useRef<Record<string, number>>({});
 
   const filtered = PREDEFINED_QUESTIONS.filter((q) => q.category === selectedCategory);
 
-  const handlePlay = async (q: PredefinedQuestion, variationIdx: number = 0) => {
-    const playKey = `${q.id}_${variationIdx}`;
-    if (playingKey === playKey) return;
-    setPlayingKey(playKey);
+  const pickRandomIndex = (questionId: string, count: number): number => {
+    if (count <= 1) return 0;
+    const prev = lastVariationRef.current[questionId];
+    let next = Math.floor(Math.random() * count);
+    if (next === prev) {
+      next = (prev + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    }
+    lastVariationRef.current[questionId] = next;
+    return next;
+  };
+
+  const handlePlay = async (q: PredefinedQuestion) => {
+    if (playingId === q.id) return;
+    setPlayingId(q.id);
 
     try {
-      const filename = q.audio_filenames?.[variationIdx] || q.audio_filename;
+      const filenames =
+        q.audio_filenames && q.audio_filenames.length > 0
+          ? q.audio_filenames
+          : [q.audio_filename];
+      const idx = pickRandomIndex(q.id, filenames.length);
+      const filename = filenames[idx];
       const localAsset = getPredefinedAudio(filename);
 
       if (localAsset) {
-        // Offline zero-cost instant playback
         await playLocalAudio(localAsset);
       } else {
-        // Fallback to backend TTS if audio file not in bundle
-        const spokenText = q.tamil_native_text?.[variationIdx] || q.tamil_text;
+        const spokenText = q.tamil_native_text?.[idx] || q.tamil_text;
         const resp = await axios.post(`${BASE_URL}/tts/predefined`, {
           question_id: q.id,
           custom_text: spokenText,
@@ -56,7 +70,7 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
     } catch (e) {
       console.warn('Audio playback error:', e);
     } finally {
-      setPlayingKey(null);
+      setPlayingId(null);
     }
   };
 
@@ -68,16 +82,21 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.drawer, { paddingTop: 16, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <View style={[styles.drawer, { paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) }]}>
+          {/* Bottom sheet drag indicator */}
+          <View style={styles.handleWrap}>
+            <View style={styles.dragHandle} />
+          </View>
+
           {/* Header */}
           <View style={styles.drawerHeader}>
             <View style={styles.titleGroup}>
               <View style={styles.iconCircle}>
                 <Ionicons name="chatbubbles-outline" size={20} color={Colors.primary} />
               </View>
-              <View>
-                <Text style={styles.drawerTitle}>Predefined Clinical Questions</Text>
-                <Text style={styles.subtitle}>Tap any Tamil phrase to speak to patient</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.drawerTitle}>Ask Predefined Questions</Text>
+                <Text style={styles.subtitle}>Tap any question to speak it to the patient in Tamil</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -115,79 +134,35 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
             </ScrollView>
           </View>
 
-          {/* Questions list */}
+          {/* Clean English-only tappable questions list */}
           <ScrollView
             style={styles.questionList}
             contentContainerStyle={styles.questionListContent}
             showsVerticalScrollIndicator={false}
           >
             {filtered.map((q) => {
-              const variations = q.tamil_native_text && q.tamil_native_text.length > 0
-                ? q.tamil_native_text
-                : [q.tamil_text];
-
+              const isPlaying = playingId === q.id;
               return (
-                <View key={q.id} style={styles.questionCard}>
-                  {/* Top: ID Badge & English Question */}
-                  <View style={styles.cardHeader}>
-                    <View style={styles.idBadge}>
-                      <Text style={styles.idBadgeText}>{q.id}</Text>
-                    </View>
-                    <Text style={styles.englishText}>{q.english_text}</Text>
+                <TouchableOpacity
+                  key={q.id}
+                  style={[styles.questionRow, isPlaying && styles.questionRowActive]}
+                  onPress={() => handlePlay(q)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.englishText, isPlaying && styles.englishTextActive]}>
+                    {q.english_text}
+                  </Text>
+                  <View style={[styles.arrowBtn, isPlaying && styles.arrowBtnActive]}>
+                    {isPlaying ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Ionicons name="play" size={15} color={Colors.primary} style={{ marginLeft: 2 }} />
+                    )}
                   </View>
-
-                  {/* Formal Tamil reference */}
-                  <View style={styles.formalRow}>
-                    <Text style={styles.formalLabel}>Formal:</Text>
-                    <Text style={styles.formalTamilText}>{q.tamil_text}</Text>
-                  </View>
-
-                  {/* Native colloquial spoken Tamil phrases */}
-                  <View style={styles.variationsContainer}>
-                    <Text style={styles.variationsLabel}>Spoken Tamil options (tap to play):</Text>
-                    {variations.map((text, idx) => {
-                      const isPlayingThis = playingKey === `${q.id}_${idx}`;
-                      return (
-                        <TouchableOpacity
-                          key={idx}
-                          style={[
-                            styles.variationBtn,
-                            isPlayingThis && styles.variationBtnActive,
-                          ]}
-                          onPress={() => handlePlay(q, idx)}
-                          activeOpacity={0.75}
-                        >
-                          <View style={[styles.playIconCircle, isPlayingThis && styles.playIconCircleActive]}>
-                            {isPlayingThis ? (
-                              <ActivityIndicator size="small" color={Colors.primary} />
-                            ) : (
-                              <Ionicons name="volume-medium" size={16} color={Colors.primary} />
-                            )}
-                          </View>
-                          <Text
-                            style={[
-                              styles.variationText,
-                              isPlayingThis && styles.variationTextActive,
-                            ]}
-                          >
-                            {text}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
+                </TouchableOpacity>
               );
             })}
           </ScrollView>
-
-          {/* Footer note */}
-          <View style={styles.footerBanner}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
-            <Text style={styles.footerText}>
-              Zero-latency offline audio enabled: Instant Tamil speech playback with zero API cost
-            </Text>
-          </View>
         </View>
       </View>
     </Modal>
@@ -204,9 +179,19 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgCard,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    height: '88%',
+    height: '86%',
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  handleWrap: {
+    alignItems: 'center',
+    paddingBottom: 10,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.borderMedium,
   },
   drawerHeader: {
     flexDirection: 'row',
@@ -224,9 +209,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
@@ -239,12 +224,12 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 12,
     color: Colors.textSecondary,
-    marginTop: 1,
+    marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: Colors.bgCardAlt,
     alignItems: 'center',
     justifyContent: 'center',
@@ -272,7 +257,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   tabText: {
-    fontSize: 12,
+    fontSize: 12.5,
   },
   tabTextActive: {
     color: Colors.textInverse,
@@ -287,124 +272,49 @@ const styles = StyleSheet.create({
   },
   questionListContent: {
     padding: 16,
-    gap: 12,
+    gap: 10,
   },
-  questionCard: {
+  questionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.bgCard,
     borderRadius: 14,
-    padding: 16,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: Colors.border,
+    gap: 12,
     shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 8,
-  },
-  idBadge: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginTop: 1,
-  },
-  idBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primaryDark,
+  questionRowActive: {
+    backgroundColor: Colors.primaryMuted,
+    borderColor: Colors.primary,
   },
   englishText: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.textPrimary,
-    lineHeight: 20,
+    lineHeight: 21,
   },
-  formalRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 12,
-    paddingLeft: 4,
+  englishTextActive: {
+    color: Colors.primaryDark,
+    fontWeight: '700',
   },
-  formalLabel: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    fontWeight: '600',
-  },
-  formalTamilText: {
-    flex: 1,
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  variationsContainer: {
-    gap: 8,
-  },
-  variationsLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  variationBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: Colors.primaryMuted,
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-  },
-  variationBtnActive: {
+  arrowBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: Colors.primaryLight,
-    borderColor: Colors.primary,
-  },
-  playIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E0F2FE',
   },
-  playIconCircleActive: {
-    borderColor: Colors.primary,
-  },
-  variationText: {
-    flex: 1,
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-    lineHeight: 19,
-  },
-  variationTextActive: {
-    color: Colors.primaryDark,
-    fontWeight: '700',
-  },
-  footerBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: Colors.primaryMuted,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  footerText: {
-    flex: 1,
-    fontSize: 11,
-    color: Colors.primaryDark,
-    fontWeight: '500',
-    lineHeight: 15,
+  arrowBtnActive: {
+    backgroundColor: Colors.primary,
   },
 });

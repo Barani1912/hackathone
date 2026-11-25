@@ -33,7 +33,7 @@ export interface Turn {
   speaker: 'patient' | 'doctor';
   source_text: string;
   target_text: string;
-  verification_status: 'VERIFIED' | 'FLAGGED' | 'SKIPPED';
+  verification_status: 'VERIFIED' | 'PASS' | 'FLAGGED' | 'SKIPPED';
   flags: VerificationFlag[];
   tts_audio_b64?: string;
   cost_inr: number;
@@ -119,10 +119,13 @@ export const correctTurn = async (
   sessionId: string,
   turnId: string,
   correctedText: string,
+  targetLanguage: 'ta' | 'en' = 'ta',
 ): Promise<{
   turn_id: string;
   status: string;
   updated_text: string;
+  verification_status?: 'VERIFIED' | 'PASS' | 'FLAGGED';
+  flags?: VerificationFlag[];
   tts_audio_b64: string;
   cost_inr: number;
   is_manually_corrected: boolean;
@@ -131,8 +134,8 @@ export const correctTurn = async (
     session_id: sessionId,
     turn_id: turnId,
     corrected_text: correctedText,
-    target_language: 'ta',
-    regenerate_audio: true,
+    target_language: targetLanguage,
+    regenerate_audio: targetLanguage === 'ta',
   });
   return data;
 };

@@ -26,7 +26,7 @@ const StatusBadge = ({
       </View>
     );
   }
-  if (status === 'VERIFIED') {
+  if (status === 'VERIFIED' || status === 'PASS') {
     return (
       <View style={[styles.badge, { backgroundColor: Colors.verifiedLight, borderColor: Colors.verifiedBorder }]}>
         <Ionicons name="checkmark-circle" size={12} color={Colors.verified} />
@@ -323,5 +323,6 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 11,
     color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
 });
