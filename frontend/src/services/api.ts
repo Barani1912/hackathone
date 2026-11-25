@@ -141,7 +141,39 @@ export const generateSummary = async (sessionId: string): Promise<AISummary> => 
   const { data } = await client.post('/session/summary', {
     session_id: sessionId,
   });
-  return data;
+  const cs = data?.clinical_summary ?? {};
+  const rawFlags = Array.isArray(cs.flagged_verification_alerts)
+    ? cs.flagged_verification_alerts
+    : Array.isArray(data?.verification_flags)
+    ? data.verification_flags
+    : [];
+
+  return {
+    chief_complaint: cs.chief_complaint ?? data?.chief_complaint ?? 'General Consultation',
+    reported_symptoms: Array.isArray(cs.reported_symptoms)
+      ? cs.reported_symptoms
+      : Array.isArray(data?.reported_symptoms)
+      ? data.reported_symptoms
+      : [],
+    pertinent_negatives: Array.isArray(cs.pertinent_negatives)
+      ? cs.pertinent_negatives
+      : Array.isArray(data?.pertinent_negatives)
+      ? data.pertinent_negatives
+      : [],
+    body_sides: Array.isArray(cs.affected_body_sides)
+      ? cs.affected_body_sides
+      : Array.isArray(data?.body_sides)
+      ? data.body_sides
+      : [],
+    verification_flags: rawFlags.map((f: any) => ({
+      field: f.field ?? f.speaker ?? 'Verification',
+      message: f.message ?? f.warning ?? '',
+      severity: f.severity ?? 'warning',
+    })),
+    total_turns: Number(data?.total_turns ?? 0),
+    session_cost_inr: Number(data?.total_cost_inr ?? data?.session_cost_inr ?? 0),
+    generated_at: data?.generated_at ?? new Date().toISOString(),
+  };
 };
 
 export const endSession = async (sessionId: string): Promise<void> => {
@@ -150,7 +182,19 @@ export const endSession = async (sessionId: string): Promise<void> => {
 
 export const getBudgetStatus = async (): Promise<BudgetStatus> => {
   const { data } = await client.get('/budget/status');
-  return data;
+  const totalSpent = Number(data?.total_spent_inr ?? data?.total_cost_inr ?? 0);
+  const hardCap = Number(data?.hard_cap_inr ?? data?.budget_ceiling_inr ?? 400);
+  const remaining = Number(data?.remaining_budget_inr ?? data?.remaining_inr ?? Math.max(0, hardCap - totalSpent));
+  const pct = hardCap > 0 ? Math.min((totalSpent / hardCap) * 100, 100) : 0;
+
+  return {
+    total_cost_inr: totalSpent,
+    budget_ceiling_inr: hardCap,
+    kill_switch_inr: hardCap,
+    remaining_inr: remaining,
+    percentage_used: Number(data?.percentage_used ?? pct),
+    is_locked: Boolean(data?.kill_switch_active ?? data?.is_locked ?? totalSpent >= hardCap),
+  };
 };
 
 export const getSessionTurns = async (sessionId: string): Promise<Turn[]> => {

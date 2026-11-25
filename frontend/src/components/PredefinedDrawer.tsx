@@ -144,7 +144,7 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
 
                   {/* Native colloquial spoken Tamil phrases */}
                   <View style={styles.variationsContainer}>
-                    <Text style={styles.variationsLabel}>Spoken Tamil Options (Tap to play):</Text>
+                    <Text style={styles.variationsLabel}>Spoken Tamil options (tap to play):</Text>
                     {variations.map((text, idx) => {
                       const isPlayingThis = playingKey === `${q.id}_${idx}`;
                       return (
@@ -347,11 +347,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   variationsLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Colors.textSecondary,
   },
   variationBtn: {
     flexDirection: 'row',

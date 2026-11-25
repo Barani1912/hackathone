@@ -268,6 +268,13 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <View style={styles.topLeft}>
           <View style={styles.patientBadge}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={{ marginRight: 4 }}
+            >
+              <Ionicons name="arrow-back" size={18} color={Colors.textPrimary} />
+            </TouchableOpacity>
             <Ionicons name="medical" size={14} color={Colors.primary} />
             <Text style={styles.patientBadgeText}>Patient #{patientNumber}</Text>
           </View>
@@ -276,7 +283,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.topRight}>
           <View style={styles.costBadge}>
-            <Text style={styles.costLabel}>₹{totalCost.toFixed(4)}</Text>
+            <Text style={styles.costLabel}>₹{Number(totalCost ?? 0).toFixed(4)}</Text>
           </View>
           {isAnyRecording && (
             <View style={styles.timerBadge}>

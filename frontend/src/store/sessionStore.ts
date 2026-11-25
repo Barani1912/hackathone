@@ -62,21 +62,23 @@ export const initSession = (sessionId: string, patientNumber: number): void => {
 
 export const appendTurn = (turn: Turn): void => {
   _state.turns = [..._state.turns, turn];
-  _state.totalCostInr = parseFloat((_state.totalCostInr + turn.cost_inr).toFixed(4));
+  const turnCost = Number(turn.cost_inr ?? 0);
+  _state.totalCostInr = parseFloat(((_state.totalCostInr || 0) + turnCost).toFixed(4));
   _notify();
 };
 
 export const updateTurn = (turnId: string, updates: Partial<Turn>): void => {
   _state.turns = _state.turns.map((t) => (t.turn_id === turnId ? { ...t, ...updates } : t));
   if (updates.cost_inr) {
-    _state.totalCostInr = parseFloat((_state.totalCostInr + updates.cost_inr).toFixed(4));
+    const addCost = Number(updates.cost_inr ?? 0);
+    _state.totalCostInr = parseFloat(((_state.totalCostInr || 0) + addCost).toFixed(4));
   }
   _notify();
 };
 
 export const setAiSummary = (summary: AISummary): void => {
   _state.aiSummary = summary;
-  _state.totalCostInr = summary.session_cost_inr;
+  _state.totalCostInr = Number(summary?.session_cost_inr ?? _state.totalCostInr ?? 0);
   _notify();
 };
 

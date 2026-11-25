@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { enableScreens } from 'react-native-screens';
@@ -12,6 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { QueueScreen } from './src/screens/QueueScreen';
 import { ConsultationScreen } from './src/screens/ConsultationScreen';
 import { SummaryScreen } from './src/screens/SummaryScreen';
+import { SplashIntro } from './src/components/SplashIntro';
 import { Colors } from './src/constants/colors';
 
 // Ensure react-native-screens is enabled for native stack navigation on Android
@@ -71,6 +72,8 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   // Preload vector icon fonts to prevent native font loader crash on standalone APK launch
   const [fontsLoaded, fontError] = useFonts({
     ...Ionicons.font,
@@ -121,6 +124,7 @@ export default function App() {
               />
             </Stack.Navigator>
           </NavigationContainer>
+          {showSplash && <SplashIntro onFinish={() => setShowSplash(false)} />}
         </SafeAreaProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>

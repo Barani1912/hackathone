@@ -174,9 +174,9 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Session Metrics */}
         <View style={styles.statsRow}>
-          <StatBox label="Total Turns" value={String(summary.total_turns)} />
-          <StatBox label="Session Cost" value={`₹${summary.session_cost_inr.toFixed(4)}`} />
-          <StatBox label="Generated" value={new Date(summary.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} />
+          <StatBox label="Total Turns" value={String(summary.total_turns ?? 0)} />
+          <StatBox label="Session Cost" value={`₹${Number(summary.session_cost_inr ?? 0).toFixed(4)}`} />
+          <StatBox label="Generated" value={summary.generated_at ? new Date(summary.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'} />
         </View>
 
         {/* Clinical Disclaimer */}

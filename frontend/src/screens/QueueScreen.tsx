@@ -10,6 +10,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Colors } from '../constants/colors';
 import { startSession, getBudgetStatus, BudgetStatus } from '../services/api';
 import { initSession, getState } from '../store/sessionStore';
+import { PredefinedDrawer } from '../components/PredefinedDrawer';
 import { RootStackParamList } from '../../App';
 
 type Props = {
@@ -21,20 +22,19 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
   const [budget, setBudget] = useState<BudgetStatus | null>(null);
   const [patientNumber, setPatientNumber] = useState(getState().patientNumber + 1);
+  const [drawerVisible, setDrawerVisible] = useState(false);
 
   useEffect(() => {
-    // Load budget status
     const fetchBudget = async () => {
       try {
         const b = await getBudgetStatus();
         setBudget(b);
       } catch {
-        // Backend not available; show placeholder
+        // Backend unavailable or cold-starting; silently skip budget pill
       }
     };
     fetchBudget();
 
-    // Update patient counter when sessions clear
     const timer = setInterval(() => {
       setPatientNumber(getState().patientNumber + 1);
     }, 2000);
@@ -42,20 +42,23 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
   }, []);
 
   const handleStart = async () => {
+    if (loading) return;
     setLoading(true);
     try {
       const session = await startSession();
-      initSession(session.session_id, session.patient_number);
+      initSession(session.session_id, session.patient_number ?? patientNumber);
       navigation.navigate('Consultation');
     } catch (err: any) {
       const msg = err?.response?.data?.detail ?? err?.message ?? 'Could not reach backend';
-      Alert.alert('Connection Error', msg + '\n\nMake sure the backend server is running on Render.');
+      Alert.alert('Connection Error', msg + '\n\nPlease check your internet connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const budgetPct = budget ? Math.min(budget.percentage_used, 100) : 0;
+  const totalCostInr = Number(budget?.total_cost_inr ?? 0);
+  const ceilingInr = Number(budget?.budget_ceiling_inr ?? 400);
+  const budgetPct = Math.min(Number(budget?.percentage_used ?? 0), 100);
   const budgetColor =
     budgetPct > 80 ? Colors.danger : budgetPct > 60 ? Colors.flagged : Colors.primary;
 
@@ -63,13 +66,21 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {/* Header bar with safe inset padding */}
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
-        <View style={styles.opbBadge}>
-          <Ionicons name="pulse" size={16} color={Colors.primary} />
-          <Text style={styles.opdText}>OPD Consultation Queue</Text>
+      {/* Top Navigation Bar */}
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + 8 }]}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandIcon}>
+            <Ionicons name="pulse" size={18} color={Colors.primary} />
+          </View>
+          <View>
+            <Text style={styles.brandTitle}>Nalampesu</Text>
+            <Text style={styles.brandSub}>Clinical Voice Bridge</Text>
+          </View>
+        </View>
+
+        <View style={styles.patientPill}>
           <View style={styles.activeDot} />
-          <Text style={styles.activeText}>Active</Text>
+          <Text style={styles.patientPillText}>Patient #{patientNumber}</Text>
         </View>
       </View>
 
@@ -78,128 +89,134 @@ export const QueueScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Main Consultation Card */}
-        <View style={styles.mainCard}>
-          <View style={styles.patientBadge}>
-            <Text style={styles.patientLabel}>NEXT IN QUEUE</Text>
+        {/* Primary Voice Translation Section */}
+        <View style={styles.heroCard}>
+          <Text style={styles.heroTitle}>Two-Way Voice Translation</Text>
+          <Text style={styles.heroSub}>
+            Tap a speaker below to start a live Tamil ↔ English consultation immediately.
+          </Text>
+
+          {/* Direct Tamil <-> English Action Buttons */}
+          <View style={styles.voiceGrid}>
+            <TouchableOpacity
+              style={[styles.voiceCard, styles.patientCard, loading && styles.disabledBtn]}
+              onPress={handleStart}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              <View style={styles.voiceIconCircle}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="mic" size={24} color="#FFFFFF" />
+                )}
+              </View>
+              <Text style={styles.voiceCardTitle}>Patient Speaks</Text>
+              <View style={styles.langPill}>
+                <Text style={styles.langPillText}>Tamil → English</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.voiceCard, styles.doctorCard, loading && styles.disabledBtn]}
+              onPress={handleStart}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              <View style={styles.voiceIconCircle}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="mic" size={24} color="#FFFFFF" />
+                )}
+              </View>
+              <Text style={styles.voiceCardTitle}>Doctor Speaks</Text>
+              <View style={styles.langPill}>
+                <Text style={styles.langPillText}>English → Tamil</Text>
+              </View>
+            </TouchableOpacity>
           </View>
 
-          <Text style={styles.patientNumber}>Patient #{patientNumber}</Text>
-          <Text style={styles.patientSub}>Bilingual Spoken Consultation Bridge (Tamil ↔ English)</Text>
-
-          {/* Start button */}
           <TouchableOpacity
-            style={[styles.startBtn, loading && styles.startBtnDisabled]}
+            style={[styles.startFullBtn, loading && styles.disabledBtn]}
             onPress={handleStart}
             disabled={loading}
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={Colors.primaryDark} size="small" />
             ) : (
               <>
-                <Text style={styles.startLabel}>Start New Consultation</Text>
-                <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                <Text style={styles.startFullLabel}>Open Consultation Workspace</Text>
+                <Ionicons name="arrow-forward" size={18} color={Colors.primaryDark} />
               </>
             )}
           </TouchableOpacity>
         </View>
 
-        {/* Workflow steps card */}
-        <View style={styles.workflowCard}>
-          <Text style={styles.workflowTitle}>Clinical Consultation Workflow</Text>
+        {/* Instant Offline Predefined Questions Access */}
+        <TouchableOpacity
+          style={styles.quickQuestionsCard}
+          onPress={() => setDrawerVisible(true)}
+          activeOpacity={0.82}
+        >
+          <View style={styles.quickLeft}>
+            <View style={styles.quickIconCircle}>
+              <Ionicons name="chatbubbles-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.quickTextGroup}>
+              <Text style={styles.quickTitle}>Predefined Tamil Questions</Text>
+              <Text style={styles.quickSub}>
+                22 instant clinical intake phrases • Works offline at 0 cost
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
+        </TouchableOpacity>
 
-          <InstructionRow
-            stepNumber="1"
-            icon="mic-outline"
-            title="Spoken Audio Turn"
-            text="Tap Patient or Doctor mic to record speech up to 15 seconds."
-          />
-          <InstructionRow
-            stepNumber="2"
-            icon="language-outline"
-            title="Real-time Translation"
-            text="Tamil patient speech auto-translates to English for doctor review."
-          />
-          <InstructionRow
-            stepNumber="3"
-            icon="volume-high-outline"
-            title="Tamil Speech Playback"
-            text="Doctor English speech speaks in natural Tamil for the patient."
-          />
-          <InstructionRow
-            stepNumber="4"
-            icon="shield-checkmark-outline"
-            title="Clinical Safety Check"
-            text="Deterministic engine verifies dosage, body-side, and negation."
-          />
-          <InstructionRow
-            stepNumber="5"
-            icon="trash-bin-outline"
-            title="Zero-DB DPDP Purge"
-            text="Generate AI summary, then auto-wipe all patient RAM on completion."
-          />
-        </View>
-
-        {/* Budget bar */}
+        {/* Safety & Budget Strip */}
         {budget && (
-          <View style={styles.budgetContainer}>
+          <View style={styles.budgetCard}>
             <View style={styles.budgetHeader}>
               <View style={styles.budgetTitleRow}>
-                <Ionicons name="wallet-outline" size={15} color={Colors.textSecondary} />
-                <Text style={styles.budgetLabel}>Hackathon API Budget Tracker</Text>
+                <Ionicons name="wallet-outline" size={14} color={Colors.textSecondary} />
+                <Text style={styles.budgetLabel}>Session API Usage</Text>
               </View>
               <Text style={[styles.budgetValue, { color: budgetColor }]}>
-                ₹{budget.total_cost_inr.toFixed(2)} / ₹{budget.budget_ceiling_inr}
+                ₹{totalCostInr.toFixed(2)} / ₹{ceilingInr}
               </Text>
             </View>
             <View style={styles.budgetTrack}>
-              <View style={[styles.budgetFill, { width: `${budgetPct}%` as any, backgroundColor: budgetColor }]} />
+              <View
+                style={[
+                  styles.budgetFill,
+                  { width: `${budgetPct}%` as any, backgroundColor: budgetColor },
+                ]}
+              />
             </View>
             {budget.is_locked && (
               <View style={styles.lockedRow}>
-                <Ionicons name="lock-closed" size={13} color={Colors.danger} />
-                <Text style={styles.lockedWarning}>Budget limit reached — backend safety locked</Text>
+                <Ionicons name="lock-closed" size={12} color={Colors.danger} />
+                <Text style={styles.lockedWarning}>Budget limit reached</Text>
               </View>
             )}
           </View>
         )}
       </ScrollView>
 
-      {/* Disclaimer */}
+      {/* Quiet DPDP Compliance Footer */}
       <View style={[styles.disclaimer, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
+        <Ionicons name="shield-checkmark-outline" size={13} color={Colors.textMuted} />
         <Text style={styles.disclaimerText}>
-          Non-diagnostic clinical communication aid • 100% ephemeral in-app storage
+          RAM-only ephemeral sessions • Auto-wiped on completion
         </Text>
       </View>
+
+      {/* Direct Offline Questions Sheet */}
+      <PredefinedDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
     </View>
   );
 };
-
-const InstructionRow = ({
-  stepNumber,
-  icon,
-  title,
-  text,
-}: {
-  stepNumber: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  text: string;
-}) => (
-  <View style={styles.instrRow}>
-    <View style={styles.instrNumberBadge}>
-      <Text style={styles.instrNumber}>{stepNumber}</Text>
-    </View>
-    <View style={styles.instrContent}>
-      <View style={styles.instrHeader}>
-        <Ionicons name={icon} size={15} color={Colors.primary} />
-        <Text style={styles.instrTitle}>{title}</Text>
-      </View>
-      <Text style={styles.instrText}>{text}</Text>
-    </View>
-  </View>
-);
 
 const styles = StyleSheet.create({
   container: {
@@ -208,14 +225,41 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.bgCard,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-  opbBadge: {
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  brandIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.4,
+  },
+  brandSub: {
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  patientPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.primaryMuted,
@@ -226,155 +270,166 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#BAE6FD',
   },
-  opdText: {
-    fontSize: 12.5,
-    color: Colors.primaryDark,
-    fontWeight: '700',
-  },
   activeDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
     backgroundColor: Colors.verified,
   },
-  activeText: {
-    fontSize: 11,
-    color: Colors.verified,
+  patientPillText: {
+    fontSize: 12,
+    color: Colors.primaryDark,
     fontWeight: '700',
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    gap: 16,
+    padding: 18,
+    gap: 14,
   },
-  mainCard: {
+  heroCard: {
     backgroundColor: Colors.bgCard,
     borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
+    padding: 20,
     borderWidth: 1,
     borderColor: Colors.border,
     shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
   },
-  patientBadge: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginBottom: 8,
-  },
-  patientLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.primaryDark,
-    letterSpacing: 0.8,
-  },
-  patientNumber: {
-    fontSize: 40,
+  heroTitle: {
+    fontSize: 20,
     fontWeight: '800',
     color: Colors.textPrimary,
+    letterSpacing: -0.4,
     marginBottom: 4,
-    letterSpacing: -0.5,
   },
-  patientSub: {
+  heroSub: {
     fontSize: 13,
     color: Colors.textSecondary,
-    marginBottom: 24,
-    textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
+    marginBottom: 18,
   },
-  startBtn: {
+  voiceGrid: {
     flexDirection: 'row',
+    gap: 12,
+    marginBottom: 14,
+  },
+  voiceCard: {
+    flex: 1,
+    borderRadius: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    paddingVertical: 16,
-    paddingHorizontal: 28,
-    borderRadius: 14,
-    gap: 10,
-    width: '100%',
-    shadowColor: Colors.primary,
+    shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.16,
     shadowRadius: 6,
     elevation: 3,
   },
-  startBtnDisabled: {
+  patientCard: {
+    backgroundColor: Colors.primary,
+  },
+  doctorCard: {
+    backgroundColor: Colors.doctor,
+  },
+  disabledBtn: {
     opacity: 0.6,
   },
-  startLabel: {
-    fontSize: 16,
+  voiceIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  voiceCardTitle: {
+    fontSize: 15,
     fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.2,
+    marginBottom: 6,
+    textAlign: 'center',
   },
-  workflowCard: {
+  langPill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  langPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  startFullBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primaryMuted,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+  },
+  startFullLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+  quickQuestionsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.bgCard,
-    borderRadius: 18,
-    padding: 20,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
     borderColor: Colors.border,
-    gap: 14,
     shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 1,
   },
-  workflowTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 2,
-  },
-  instrRow: {
+  quickLeft: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
-    alignItems: 'flex-start',
+    flex: 1,
   },
-  instrNumberBadge: {
-    width: 24,
-    height: 24,
+  quickIconCircle: {
+    width: 42,
+    height: 42,
     borderRadius: 12,
     backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
   },
-  instrNumber: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-  },
-  instrContent: {
+  quickTextGroup: {
     flex: 1,
-    gap: 2,
   },
-  instrHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  instrTitle: {
-    fontSize: 13,
+  quickTitle: {
+    fontSize: 15,
     fontWeight: '700',
     color: Colors.textPrimary,
+    marginBottom: 2,
   },
-  instrText: {
+  quickSub: {
     fontSize: 12,
     color: Colors.textSecondary,
-    lineHeight: 17,
+    lineHeight: 16,
   },
-  budgetContainer: {
+  budgetCard: {
     backgroundColor: Colors.bgCard,
     borderRadius: 14,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -399,7 +454,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   budgetTrack: {
-    height: 6,
+    height: 5,
     backgroundColor: Colors.bgCardAlt,
     borderRadius: 3,
     overflow: 'hidden',
@@ -421,6 +476,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   disclaimer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     paddingHorizontal: 20,
     paddingTop: 10,
     borderTopWidth: 1,
