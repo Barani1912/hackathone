@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, ActivityIndicator, Modal, TextInput,
+  Alert, ActivityIndicator, Modal, TextInput, Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,13 +12,15 @@ import { MicButton, RecordingState } from '../components/MicButton';
 import { TurnCard } from '../components/TurnCard';
 import { PredefinedDrawer } from '../components/PredefinedDrawer';
 import {
-  submitPatientAudio, submitDoctorAudio, generateSummary, correctTurn, Turn,
-  PatientSpeechResponse, DoctorSpeechResponse,
+  startSession, submitPatientAudio, submitDoctorAudio, generateSummary,
+  correctTurn, endSession, Turn, PatientSpeechResponse, DoctorSpeechResponse,
 } from '../services/api';
 import {
   startRecording, stopRecording, requestMicPermission, playBase64Audio,
 } from '../services/audioUtils';
-import { getState, appendTurn, updateTurn, setAiSummary } from '../store/sessionStore';
+import {
+  getState, initSession, appendTurn, updateTurn, setAiSummary, clearSession,
+} from '../store/sessionStore';
 import { RootStackParamList } from '../../App';
 
 type Props = {
@@ -32,7 +34,6 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
   const [patientState, setPatientState] = useState<RecordingState>('idle');
   const [doctorState, setDoctorState] = useState<RecordingState>('idle');
   const [turns, setTurns] = useState<Turn[]>(getState().turns);
-  const [totalCost, setTotalCost] = useState(getState().totalCostInr);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
@@ -48,20 +49,38 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
   const scrollRef = useRef<any>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const activeRecorder = useRef<'patient' | 'doctor' | null>(null);
+  const sessionInitPromiseRef = useRef<Promise<string> | null>(null);
 
-  const sessionId = getState().sessionId!;
-  const patientNumber = getState().patientNumber;
+  // Ensure an active backend session ID exists (silently initialized on mount, or created on demand)
+  const ensureSessionId = useCallback(async (): Promise<string> => {
+    const existing = getState().sessionId;
+    if (existing) return existing;
 
-  // ── Permission check on mount ───────────────────────────────────────────────
-  useEffect(() => {
-    requestMicPermission().then(setPermissionGranted);
+    if (!sessionInitPromiseRef.current) {
+      sessionInitPromiseRef.current = startSession()
+        .then((res) => {
+          initSession(res.session_id, res.patient_number ?? 1);
+          return res.session_id;
+        })
+        .finally(() => {
+          sessionInitPromiseRef.current = null;
+        });
+    }
+    return sessionInitPromiseRef.current;
   }, []);
 
-  // ── Sync store changes to local state ──────────────────────────────────────
+  // ── Permission check & silent session warmup on mount ───────────────────────
+  useEffect(() => {
+    requestMicPermission().then(setPermissionGranted);
+    ensureSessionId().catch(() => {
+      // Silently ignore background warmup failure; will retry cleanly on user action
+    });
+  }, [ensureSessionId]);
+
+  // ── Sync store changes ──────────────────────────────────────────────────────
   useEffect(() => {
     const snap = getState();
     setTurns([...snap.turns]);
-    setTotalCost(snap.totalCostInr);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   }, []);
 
@@ -96,15 +115,18 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
   const addTurn = (turn: Turn) => {
     appendTurn(turn);
     setTurns([...getState().turns]);
-    setTotalCost(getState().totalCostInr);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
   };
 
   // ── Patient mic handler ────────────────────────────────────────────────────
   const handlePatientPress = useCallback(async () => {
     if (!permissionGranted) {
-      Alert.alert('Microphone Permission', 'Please allow microphone access in settings.');
-      return;
+      const granted = await requestMicPermission();
+      setPermissionGranted(granted);
+      if (!granted) {
+        Alert.alert('Microphone Permission', 'Please allow microphone access in device settings.');
+        return;
+      }
     }
     if (patientState === 'idle') {
       setPatientState('recording');
@@ -123,8 +145,9 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       }
       setPatientState('processing');
       try {
+        const sid = await ensureSessionId();
         const resp: PatientSpeechResponse = await submitPatientAudio(
-          sessionId, result.base64, result.mimeType,
+          sid, result.base64, result.mimeType,
         );
         const turn: Turn = {
           turn_id: resp.turn_id,
@@ -138,18 +161,22 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         };
         addTurn(turn);
       } catch (err: any) {
-        Alert.alert('Error', err?.response?.data?.detail ?? 'Failed to process patient speech.');
+        Alert.alert('Connection Error', err?.response?.data?.detail ?? 'Failed to process patient speech. Please try again.');
       } finally {
         setPatientState('idle');
       }
     }
-  }, [patientState, permissionGranted, sessionId]);
+  }, [patientState, permissionGranted, ensureSessionId]);
 
   // ── Doctor mic handler ─────────────────────────────────────────────────────
   const handleDoctorPress = useCallback(async () => {
     if (!permissionGranted) {
-      Alert.alert('Microphone Permission', 'Please allow microphone access in settings.');
-      return;
+      const granted = await requestMicPermission();
+      setPermissionGranted(granted);
+      if (!granted) {
+        Alert.alert('Microphone Permission', 'Please allow microphone access in device settings.');
+        return;
+      }
     }
     if (doctorState === 'idle') {
       setDoctorState('recording');
@@ -168,8 +195,9 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       }
       setDoctorState('processing');
       try {
+        const sid = await ensureSessionId();
         const resp: DoctorSpeechResponse = await submitDoctorAudio(
-          sessionId, result.base64, result.mimeType,
+          sid, result.base64, result.mimeType,
         );
         if (resp.tts_audio_b64) {
           playBase64Audio(resp.tts_audio_b64, 'audio/wav').catch(() => {});
@@ -187,12 +215,12 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         };
         addTurn(turn);
       } catch (err: any) {
-        Alert.alert('Error', err?.response?.data?.detail ?? 'Failed to process doctor speech.');
+        Alert.alert('Connection Error', err?.response?.data?.detail ?? 'Failed to process doctor speech. Please try again.');
       } finally {
         setDoctorState('idle');
       }
     }
-  }, [doctorState, permissionGranted, sessionId]);
+  }, [doctorState, permissionGranted, ensureSessionId]);
 
   // ── Replay Audio ───────────────────────────────────────────────────────────
   const handleReplayTurn = async (turn: Turn) => {
@@ -217,8 +245,9 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     if (!editingTurn || !editText.trim()) return;
     setIsSavingCorrection(true);
     try {
+      const sid = await ensureSessionId();
       const targetLang = editingTurn.speaker === 'doctor' ? 'ta' : 'en';
-      const res = await correctTurn(sessionId, editingTurn.turn_id, editText.trim(), targetLang);
+      const res = await correctTurn(sid, editingTurn.turn_id, editText.trim(), targetLang);
       updateTurn(editingTurn.turn_id, {
         source_text: editText.trim(),
         target_text: res.updated_text || editingTurn.target_text,
@@ -229,7 +258,6 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         is_manually_corrected: true,
       });
       setTurns([...getState().turns]);
-      setTotalCost(getState().totalCostInr);
 
       if (editingTurn.speaker === 'doctor' && res.tts_audio_b64) {
         playBase64Audio(res.tts_audio_b64, 'audio/wav').catch(() => {});
@@ -242,6 +270,30 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  // ── Quick Clear / Start Fresh ──────────────────────────────────────────────
+  const handleClearSession = () => {
+    Alert.alert(
+      'Start New Consultation?',
+      'This will clear the current conversation from device memory.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear & Reset',
+          style: 'destructive',
+          onPress: async () => {
+            const sid = getState().sessionId;
+            clearSession();
+            setTurns([]);
+            if (sid) {
+              endSession(sid).catch(() => {});
+            }
+            ensureSessionId().catch(() => {});
+          },
+        },
+      ],
+    );
+  };
+
   // ── Generate summary ───────────────────────────────────────────────────────
   const handleGenerateSummary = async () => {
     if (turns.length === 0) {
@@ -250,7 +302,8 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     }
     setGenerating(true);
     try {
-      const summary = await generateSummary(sessionId);
+      const sid = await ensureSessionId();
+      const summary = await generateSummary(sid);
       setAiSummary(summary);
       navigation.navigate('Summary');
     } catch (err: any) {
@@ -267,30 +320,37 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {/* Top Bar with Safe Inset Protection */}
+      {/* Clean Branded Top Bar */}
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
-        <View style={styles.topLeft}>
-          <View style={styles.patientBadge}>
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={{ marginRight: 4 }}
-            >
-              <Ionicons name="arrow-back" size={18} color={Colors.textPrimary} />
-            </TouchableOpacity>
-            <Ionicons name="medical" size={14} color={Colors.primary} />
-            <Text style={styles.patientBadgeText}>Consultation</Text>
+        <View style={styles.brandGroup}>
+          <Image
+            source={require('../../assets/splash-icon.png')}
+            style={styles.brandLogo}
+            resizeMode="contain"
+          />
+          <View>
+            <Text style={styles.brandTitle}>Nalampesu</Text>
+            <Text style={styles.brandSub}>Tamil ↔ English Voice Bridge</Text>
           </View>
-          <Text style={styles.topSub}>Tamil ↔ English • Ephemeral Session</Text>
         </View>
 
         <View style={styles.topRight}>
-          {isAnyRecording && (
+          {isAnyRecording ? (
             <View style={styles.timerBadge}>
               <View style={styles.pulsingDot} />
               <Text style={styles.timerText}>{MAX_RECORD_SECS - recordTimerSecs}s</Text>
             </View>
-          )}
+          ) : turns.length > 0 ? (
+            <TouchableOpacity
+              style={styles.resetPill}
+              onPress={handleClearSession}
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="refresh-outline" size={14} color={Colors.primaryDark} />
+              <Text style={styles.resetPillText}>New</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -299,7 +359,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.safetyAlertBanner}>
           <Ionicons name="warning-outline" size={16} color={Colors.flagged} />
           <Text style={styles.safetyAlertText}>
-            {flaggedCount} turn{flaggedCount > 1 ? 's' : ''} flagged for clinical safety verification.
+            {flaggedCount} turn{flaggedCount > 1 ? 's' : ''} flagged for clinical verification.
           </Text>
         </View>
       )}
@@ -309,7 +369,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.permWarning}>
           <Ionicons name="alert-circle-outline" size={16} color={Colors.danger} />
           <Text style={styles.permWarningText}>
-            Microphone permission denied. Grant access in device settings to record.
+            Microphone access needed to record speech.
           </Text>
         </View>
       )}
@@ -324,11 +384,15 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         {turns.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons name="chatbubbles-outline" size={40} color={Colors.primary} />
+              <Image
+                source={require('../../assets/splash-icon.png')}
+                style={styles.emptyLogo}
+                resizeMode="contain"
+              />
             </View>
-            <Text style={styles.emptyText}>Ready for Spoken Consultation</Text>
+            <Text style={styles.emptyText}>Ready for Consultation</Text>
             <Text style={styles.emptySubtext}>
-              Tap "Patient Speaking" for Tamil patient voice or "Doctor Speaking" for English doctor voice.
+              Tap Patient Speaking (Tamil) or Doctor Speaking (English) below, or ask a predefined question.
             </Text>
           </View>
         ) : (
@@ -344,13 +408,13 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         )}
       </ScrollView>
 
-      {/* Bottom Controls Area with Safe Bottom Inset */}
+      {/* Bottom Controls Area */}
       <View style={[styles.controls, { paddingBottom: Math.max(insets.bottom, 12) + 6 }]}>
         {/* Dual Mic Action Buttons */}
         <View style={styles.micRow}>
           <MicButton
             label="Patient Speaking"
-            sublabel="Tamil Voice → English"
+            sublabel="Tamil → English"
             speakerType="patient"
             state={patientState}
             onPress={handlePatientPress}
@@ -358,7 +422,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
           />
           <MicButton
             label="Doctor Speaking"
-            sublabel="English Voice → Tamil"
+            sublabel="English → Tamil"
             speakerType="doctor"
             state={doctorState}
             onPress={handleDoctorPress}
@@ -372,8 +436,11 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
           onPress={() => setDrawerVisible(true)}
           activeOpacity={0.8}
         >
-          <Ionicons name="list-outline" size={18} color={Colors.primaryDark} />
-          <Text style={styles.predefinedBtnText}>Ask Predefined Questions</Text>
+          <View style={styles.predefinedLeft}>
+            <Ionicons name="chatbubbles-outline" size={18} color={Colors.primaryDark} />
+            <Text style={styles.predefinedBtnText}>Ask Predefined Questions</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={Colors.primaryDark} />
         </TouchableOpacity>
 
         {/* Generate Summary CTA */}
@@ -388,13 +455,13 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
           ) : (
             <>
               <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.summaryBtnText}>Generate Clinical Summary & Complete</Text>
+              <Text style={styles.summaryBtnText}>Generate Clinical Summary</Text>
             </>
           )}
         </TouchableOpacity>
 
         <Text style={styles.disclaimer}>
-          Non-diagnostic clinical communication aid • All RAM data purged upon session completion
+          Private ephemeral session • Data clears automatically when finished
         </Text>
       </View>
 
@@ -416,7 +483,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <Text style={styles.modalSub}>
-              Correct any speech recognition mismatch. The system will re-translate and update clinical notes.
+              Correct any speech recognition mismatch. The system will re-translate and update notes.
             </Text>
 
             <TextInput
@@ -466,72 +533,75 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
     backgroundColor: Colors.bgCard,
     shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 2,
-    elevation: 2,
+    elevation: 1,
   },
-  topLeft: {
-    gap: 3,
-  },
-  patientBadge: {
+  brandGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
   },
-  patientBadgeText: {
-    fontSize: 17,
+  brandLogo: {
+    width: 30,
+    height: 30,
+  },
+  brandTitle: {
+    fontSize: 18,
     fontWeight: '800',
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
-  topSub: {
+  brandSub: {
     fontSize: 11,
     color: Colors.textSecondary,
     fontWeight: '500',
   },
   topRight: {
     alignItems: 'flex-end',
-    gap: 4,
   },
-  costBadge: {
+  resetPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: Colors.primaryMuted,
     borderWidth: 1,
     borderColor: '#BAE6FD',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
   },
-  costLabel: {
+  resetPillText: {
     fontSize: 12,
-    color: Colors.primaryDark,
     fontWeight: '700',
+    color: Colors.primaryDark,
   },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: Colors.dangerLight,
     borderWidth: 1,
     borderColor: '#FECACA',
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   pulsingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
     backgroundColor: Colors.danger,
   },
   timerText: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.danger,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -572,37 +642,48 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   turnListContent: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     flexGrow: 1,
   },
   emptyState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 80,
     paddingHorizontal: 32,
   },
   emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: Colors.primaryLight,
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    backgroundColor: Colors.bgCard,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  emptyLogo: {
+    width: 48,
+    height: 48,
   },
   emptyText: {
-    fontSize: 17,
+    fontSize: 18,
     color: Colors.textPrimary,
     fontWeight: '700',
     marginBottom: 6,
     textAlign: 'center',
+    letterSpacing: -0.3,
   },
   emptySubtext: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: Colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 19,
+    lineHeight: 20,
   },
   controls: {
     backgroundColor: Colors.bgCard,
@@ -613,7 +694,7 @@ const styles = StyleSheet.create({
     gap: 10,
     shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 4,
   },
@@ -624,16 +705,21 @@ const styles = StyleSheet.create({
   predefinedBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
     backgroundColor: Colors.primaryMuted,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: '#BAE6FD',
   },
+  predefinedLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   predefinedBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: Colors.primaryDark,
     fontWeight: '700',
   },
@@ -644,23 +730,23 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: Colors.doctor,
     borderRadius: 12,
-    paddingVertical: 15,
+    paddingVertical: 14,
     shadowColor: Colors.doctor,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.18,
     shadowRadius: 4,
-    elevation: 3,
+    elevation: 2,
   },
   summaryBtnDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   summaryBtnText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   disclaimer: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: Colors.textMuted,
     textAlign: 'center',
     marginTop: 2,

@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { enableScreens } from 'react-native-screens';
@@ -8,8 +8,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { QueueScreen } from './src/screens/QueueScreen';
 import { ConsultationScreen } from './src/screens/ConsultationScreen';
 import { SummaryScreen } from './src/screens/SummaryScreen';
 import { SplashIntro } from './src/components/SplashIntro';
@@ -18,8 +18,10 @@ import { Colors } from './src/constants/colors';
 // Ensure react-native-screens is enabled for native stack navigation on Android
 enableScreens(true);
 
+// Keep native splash screen visible until React tree & fonts are ready to eliminate launch blink
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export type RootStackParamList = {
-  Queue: undefined;
   Consultation: undefined;
   Summary: undefined;
 };
@@ -74,53 +76,55 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
 
-  // Preload vector icon fonts to prevent native font loader crash on standalone APK launch
+  // Preload vector icon fonts silently while SplashIntro holds on screen
   const [fontsLoaded, fontError] = useFonts({
     ...Ionicons.font,
   });
 
-  // Guard initial render with clean white canvas until native fonts are ready (no spinner flash)
-  if (!fontsLoaded && !fontError) {
-    return <View style={styles.loadingContainer} />;
-  }
+  const isAppReady = Boolean(fontsLoaded || fontError);
+
+  useEffect(() => {
+    if (isAppReady) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [isAppReady]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <ErrorBoundary>
         <SafeAreaProvider>
-          <NavigationContainer>
-            <StatusBar style="dark" />
-            <Stack.Navigator
-              initialRouteName="Queue"
-              screenOptions={{
-                headerStyle: { backgroundColor: Colors.bgCard },
-                headerTintColor: Colors.textPrimary,
-                headerTitleStyle: { fontWeight: '700' },
-                contentStyle: { backgroundColor: Colors.bg },
-                animation: 'slide_from_right',
-              }}
-            >
-              <Stack.Screen
-                name="Queue"
-                component={QueueScreen}
-                options={{ title: 'VoiceBridge OPD', headerShown: false }}
-              />
-              <Stack.Screen
-                name="Consultation"
-                component={ConsultationScreen}
-                options={{ title: 'Active Consultation', headerShown: false }}
-              />
-              <Stack.Screen
-                name="Summary"
-                component={SummaryScreen}
-                options={{
-                  title: 'Clinical Summary',
-                  headerShown: false,
+          {isAppReady && (
+            <NavigationContainer>
+              <StatusBar style="dark" />
+              <Stack.Navigator
+                initialRouteName="Consultation"
+                screenOptions={{
+                  headerStyle: { backgroundColor: Colors.bgCard },
+                  headerTintColor: Colors.textPrimary,
+                  headerTitleStyle: { fontWeight: '700' },
+                  contentStyle: { backgroundColor: Colors.bg },
+                  animation: 'slide_from_right',
                 }}
-              />
-            </Stack.Navigator>
-          </NavigationContainer>
-          {showSplash && <SplashIntro onFinish={() => setShowSplash(false)} />}
+              >
+                <Stack.Screen
+                  name="Consultation"
+                  component={ConsultationScreen}
+                  options={{ title: 'Nalampesu', headerShown: false }}
+                />
+                <Stack.Screen
+                  name="Summary"
+                  component={SummaryScreen}
+                  options={{ title: 'Clinical Summary', headerShown: false }}
+                />
+              </Stack.Navigator>
+            </NavigationContainer>
+          )}
+          {showSplash && (
+            <SplashIntro
+              ready={isAppReady}
+              onFinish={() => setShowSplash(false)}
+            />
+          )}
         </SafeAreaProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>
@@ -130,10 +134,7 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: Colors.bgCard,
+    backgroundColor: '#FFFFFF',
   },
   errorContainer: {
     flex: 1,

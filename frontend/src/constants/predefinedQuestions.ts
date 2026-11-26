@@ -6,7 +6,7 @@ export interface PredefinedQuestion {
   tamil_native_text: string[];
   audio_filename: string;
   audio_filenames?: string[];
-  category: 'intake' | 'symptom_detail' | 'vital_symptoms' | 'history' | 'safety' | 'general' | 'neuro' | 'fallback';
+  category: 'general' | 'vital_symptoms' | 'symptom_detail' | 'neuro' | 'history' | 'safety' | 'intake' | 'fallback';
   reviewed?: boolean;
 }
 
@@ -24,7 +24,7 @@ export const PREDEFINED_QUESTIONS: PredefinedQuestion[] = [
       "வலி கரெக்டா எங்க இருக்குன்னு காட்டுங்க."
     ],
     "audio_filename": "q01_pain_location.mp3",
-    "category": "intake",
+    "category": "general",
     "reviewed": true,
     "audio_filenames": [
       "q01_pain_location_v1.mp3",
@@ -43,7 +43,7 @@ export const PREDEFINED_QUESTIONS: PredefinedQuestion[] = [
       "இது ஆரம்பிச்சு எத்தனை நாள் ஆச்சு?"
     ],
     "audio_filename": "q02_duration.mp3",
-    "category": "intake",
+    "category": "general",
     "reviewed": true,
     "audio_filenames": [
       "q02_duration_v1.mp3",
@@ -283,7 +283,7 @@ export const PREDEFINED_QUESTIONS: PredefinedQuestion[] = [
       "திரும்பவும் கொஞ்சம் ஸ்லோவா சொல்லுங்க."
     ],
     "audio_filename": "q16_repeat_slowly.mp3",
-    "category": "fallback",
+    "category": "general",
     "reviewed": true,
     "audio_filenames": [
       "q16_repeat_slowly_v1.mp3",
@@ -318,7 +318,7 @@ export const PREDEFINED_QUESTIONS: PredefinedQuestion[] = [
       "திடீர்னு ஆரம்பிச்சதா?"
     ],
     "audio_filename": "q18_onset_pattern.mp3",
-    "category": "symptom_detail",
+    "category": "general",
     "reviewed": true,
     "audio_filenames": [
       "q18_onset_pattern_v1.mp3",
@@ -396,12 +396,12 @@ export const PREDEFINED_QUESTIONS: PredefinedQuestion[] = [
 ];
 
 export const CATEGORY_LABELS: Record<PredefinedQuestion['category'], string> = {
-  intake: 'Chief Complaint',
+  general: 'General',
+  vital_symptoms: 'Vitals & Fever',
   symptom_detail: 'Symptoms',
-  vital_symptoms: 'Vital Signs',
+  neuro: 'Neurological',
   history: 'Medical History',
   safety: 'Safety Check',
-  general: 'General Health',
-  neuro: 'Neurological',
+  intake: 'General',
   fallback: 'Clarification',
 };

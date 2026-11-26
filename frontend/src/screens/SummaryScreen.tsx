@@ -92,7 +92,7 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
       // Even if backend call fails, we still wipe locally
     } finally {
       clearSession();
-      navigation.reset({ index: 0, routes: [{ name: 'Queue' }] });
+      navigation.reset({ index: 0, routes: [{ name: 'Consultation' }] });
     }
   };
 

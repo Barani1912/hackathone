@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  ScrollView, ActivityIndicator,
+  ScrollView, ActivityIndicator, Dimensions,
+  NativeSyntheticEvent, NativeScrollEvent, LayoutChangeEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,19 +18,39 @@ interface PredefinedDrawerProps {
   onClose: () => void;
 }
 
-type CategoryKey = PredefinedQuestion['category'];
+type CategoryKey = 'general' | 'vital_symptoms' | 'symptom_detail' | 'neuro' | 'history' | 'safety';
 
 const CATEGORIES: CategoryKey[] = [
-  'intake', 'vital_symptoms', 'symptom_detail', 'history', 'safety', 'general', 'neuro', 'fallback',
+  'general', 'vital_symptoms', 'symptom_detail', 'neuro', 'history', 'safety',
 ];
+
+// Priority question ID order within General so opening triage questions appear first
+const PRIORITY_ORDER: Record<string, number> = {
+  Q02: 1, // How long have you had this problem?
+  Q01: 2, // Where is the pain?
+  Q18: 3, // Did this problem start suddenly or gradually?
+  Q20: 4, // Have you eaten food today or are you on an empty stomach?
+  Q12: 5, // Are you able to sleep and eat properly?
+  Q16: 6, // Please repeat what you just said slowly.
+};
 
 export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onClose }) => {
   const insets = useSafeAreaInsets();
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('intake');
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [pageWidth, setPageWidth] = useState(Dimensions.get('window').width);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pagerRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tabScrollRef = useRef<any>(null);
+  const tabLayoutsRef = useRef<Record<number, { x: number; width: number }>>({});
   const lastVariationRef = useRef<Record<string, number>>({});
 
-  const filtered = PREDEFINED_QUESTIONS.filter((q) => q.category === selectedCategory);
+  const getQuestionsForCategory = (cat: CategoryKey): PredefinedQuestion[] => {
+    const items = PREDEFINED_QUESTIONS.filter((q) => q.category === cat);
+    return [...items].sort((a, b) => (PRIORITY_ORDER[a.id] ?? 99) - (PRIORITY_ORDER[b.id] ?? 99));
+  };
 
   const pickRandomIndex = (questionId: string, count: number): number => {
     if (count <= 1) return 0;
@@ -74,6 +95,37 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
     }
   };
 
+  const scrollTabIntoView = (index: number) => {
+    const layout = tabLayoutsRef.current[index];
+    if (layout && tabScrollRef.current) {
+      const targetX = Math.max(0, layout.x - pageWidth / 2 + layout.width / 2);
+      tabScrollRef.current.scrollTo({ x: targetX, animated: true });
+    }
+  };
+
+  const handleTabPress = (index: number) => {
+    setSelectedIdx(index);
+    scrollTabIntoView(index);
+    pagerRef.current?.scrollTo({ x: index * pageWidth, animated: true });
+  };
+
+  const handlePagerMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (pageWidth <= 0) return;
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const index = Math.max(0, Math.min(CATEGORIES.length - 1, Math.round(offsetX / pageWidth)));
+    if (index !== selectedIdx) {
+      setSelectedIdx(index);
+      scrollTabIntoView(index);
+    }
+  };
+
+  const handleDrawerLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && Math.abs(w - pageWidth) > 1) {
+      setPageWidth(w);
+    }
+  };
+
   return (
     <Modal
       visible={visible}
@@ -82,8 +134,11 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.drawer, { paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) }]}>
-          {/* Bottom sheet drag indicator */}
+        <View
+          onLayout={handleDrawerLayout}
+          style={[styles.drawer, { paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) }]}
+        >
+          {/* Drag indicator */}
           <View style={styles.handleWrap}>
             <View style={styles.dragHandle} />
           </View>
@@ -96,7 +151,7 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.drawerTitle}>Ask Predefined Questions</Text>
-                <Text style={styles.subtitle}>Tap any question to speak it to the patient in Tamil</Text>
+                <Text style={styles.subtitle}>Tap to speak in Tamil • Swipe to switch category</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -112,18 +167,25 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
           {/* Category tabs */}
           <View style={styles.tabContainer}>
             <ScrollView
+              ref={tabScrollRef}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.tabContent}
             >
-              {CATEGORIES.map((cat) => {
-                const isActive = selectedCategory === cat;
+              {CATEGORIES.map((cat, idx) => {
+                const isActive = selectedIdx === idx;
                 return (
                   <TouchableOpacity
                     key={cat}
+                    onLayout={(ev) => {
+                      tabLayoutsRef.current[idx] = {
+                        x: ev.nativeEvent.layout.x,
+                        width: ev.nativeEvent.layout.width,
+                      };
+                    }}
                     style={[styles.tab, isActive ? styles.tabActive : styles.tabInactive]}
-                    onPress={() => setSelectedCategory(cat)}
-                    activeOpacity={0.7}
+                    onPress={() => handleTabPress(idx)}
+                    activeOpacity={0.75}
                   >
                     <Text style={[styles.tabText, isActive ? styles.tabTextActive : styles.tabTextInactive]}>
                       {CATEGORY_LABELS[cat]}
@@ -134,32 +196,49 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
             </ScrollView>
           </View>
 
-          {/* Clean English-only tappable questions list */}
+          {/* Swipeable Category Pages */}
           <ScrollView
-            style={styles.questionList}
-            contentContainerStyle={styles.questionListContent}
-            showsVerticalScrollIndicator={false}
+            ref={pagerRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={handlePagerMomentumEnd}
+            scrollEventThrottle={16}
+            style={styles.pager}
           >
-            {filtered.map((q) => {
-              const isPlaying = playingId === q.id;
+            {CATEGORIES.map((cat) => {
+              const items = getQuestionsForCategory(cat);
               return (
-                <TouchableOpacity
-                  key={q.id}
-                  style={[styles.questionRow, isPlaying && styles.questionRowActive]}
-                  onPress={() => handlePlay(q)}
-                  activeOpacity={0.75}
+                <ScrollView
+                  key={cat}
+                  style={[styles.questionList, { width: pageWidth }]}
+                  contentContainerStyle={styles.questionListContent}
+                  showsVerticalScrollIndicator={false}
+                  nestedScrollEnabled
                 >
-                  <Text style={[styles.englishText, isPlaying && styles.englishTextActive]}>
-                    {q.english_text}
-                  </Text>
-                  <View style={[styles.arrowBtn, isPlaying && styles.arrowBtnActive]}>
-                    {isPlaying ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Ionicons name="play" size={15} color={Colors.primary} style={{ marginLeft: 2 }} />
-                    )}
-                  </View>
-                </TouchableOpacity>
+                  {items.map((q) => {
+                    const isPlaying = playingId === q.id;
+                    return (
+                      <TouchableOpacity
+                        key={q.id}
+                        style={[styles.questionRow, isPlaying && styles.questionRowActive]}
+                        onPress={() => handlePlay(q)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.englishText, isPlaying && styles.englishTextActive]}>
+                          {q.english_text}
+                        </Text>
+                        <View style={[styles.arrowBtn, isPlaying && styles.arrowBtnActive]}>
+                          {isPlaying ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <Ionicons name="play" size={15} color={Colors.primary} style={{ marginLeft: 2 }} />
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
               );
             })}
           </ScrollView>
@@ -266,6 +345,9 @@ const styles = StyleSheet.create({
   tabTextInactive: {
     color: Colors.textSecondary,
     fontWeight: '600',
+  },
+  pager: {
+    flex: 1,
   },
   questionList: {
     flex: 1,
