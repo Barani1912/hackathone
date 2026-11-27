@@ -384,11 +384,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         {turns.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconCircle}>
-              <Image
-                source={require('../../assets/splash-icon.png')}
-                style={styles.emptyLogo}
-                resizeMode="contain"
-              />
+              <Ionicons name="mic-outline" size={32} color={Colors.primary} />
             </View>
             <Text style={styles.emptyText}>Ready for Consultation</Text>
             <Text style={styles.emptySubtext}>
@@ -454,8 +450,14 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
             <ActivityIndicator color="#FFFFFF" size="small" />
           ) : (
             <>
-              <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.summaryBtnText}>Generate Clinical Summary</Text>
+              <Ionicons
+                name="document-text-outline"
+                size={18}
+                color={turns.length === 0 ? Colors.textMuted : '#FFFFFF'}
+              />
+              <Text style={[styles.summaryBtnText, turns.length === 0 && styles.summaryBtnTextDisabled]}>
+                Generate Clinical Summary
+              </Text>
             </>
           )}
         </TouchableOpacity>
@@ -652,24 +654,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   emptyIconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: Colors.bgCard,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: Colors.primaryMuted,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#BAE6FD',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  emptyLogo: {
-    width: 48,
-    height: 48,
   },
   emptyText: {
     fontSize: 18,
@@ -738,12 +731,19 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   summaryBtnDisabled: {
-    opacity: 0.45,
+    backgroundColor: Colors.bgCardAlt,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   summaryBtnText: {
     fontSize: 14.5,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  summaryBtnTextDisabled: {
+    color: Colors.textMuted,
   },
   disclaimer: {
     fontSize: 11,

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, StyleSheet, Animated, Easing, Image } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Image } from 'react-native';
 import { Colors } from '../constants/colors';
 
 interface SplashIntroProps {
@@ -8,10 +8,10 @@ interface SplashIntroProps {
 }
 
 /**
- * WhatsApp / YouTube style seamless launch overlay.
- * Matches the native splash canvas pixel-for-pixel at opacity 1 on frame 0
- * (zero blink or spinner), holds briefly while the workspace mounts underneath,
- * then smoothly fades out.
+ * Seamless WhatsApp-style launch overlay:
+ * - Logo remains locked at the exact screen center (never shifted by text below it).
+ * - Brand name fades in gently near the bottom.
+ * - Cleanly fades out once app initialization finishes, with zero double-logo overlap.
  */
 export const SplashIntro: React.FC<SplashIntroProps> = ({ ready, onFinish }) => {
   const [fadingOut, setFadingOut] = useState(false);
@@ -22,28 +22,20 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ ready, onFinish }) => 
   onFinishRef.current = onFinish;
 
   const containerOpacity = useRef(new Animated.Value(1)).current;
-  const logoScale = useRef(new Animated.Value(1)).current;
-  const wordmarkOpacity = useRef(new Animated.Value(0)).current;
+  const bottomTextOpacity = useRef(new Animated.Value(0)).current;
+  const bottomTextTranslateY = useRef(new Animated.Value(10)).current;
 
   const triggerFadeOut = () => {
     if (startedFadeRef.current) return;
     startedFadeRef.current = true;
     setFadingOut(true);
 
-    Animated.parallel([
-      Animated.timing(containerOpacity, {
-        toValue: 0,
-        duration: 380,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(logoScale, {
-        toValue: 0.94,
-        duration: 380,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
+    Animated.timing(containerOpacity, {
+      toValue: 0,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
       onFinishRef.current();
     });
   };
@@ -51,14 +43,23 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ ready, onFinish }) => 
   useEffect(() => {
     let mounted = true;
 
-    // Gentle subtle reveal of the wordmark under the already-centered logo
-    Animated.timing(wordmarkOpacity, {
-      toValue: 1,
-      duration: 280,
-      delay: 120,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
+    // Reveal wordmark cleanly at the bottom without moving the centered logo
+    Animated.parallel([
+      Animated.timing(bottomTextOpacity, {
+        toValue: 1,
+        duration: 260,
+        delay: 80,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(bottomTextTranslateY, {
+        toValue: 0,
+        duration: 260,
+        delay: 80,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
 
     const holdTimer = setTimeout(() => {
       if (!mounted) return;
@@ -66,13 +67,12 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ ready, onFinish }) => 
       if (ready) {
         triggerFadeOut();
       }
-    }, 750);
+    }, 600);
 
     return () => {
       mounted = false;
       clearTimeout(holdTimer);
     };
-    // Run strictly once on mount so parent renders never reset the launch animation
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -86,20 +86,29 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ ready, onFinish }) => 
   return (
     <Animated.View
       pointerEvents={fadingOut ? 'none' : 'auto'}
-      style={[
-        styles.overlay,
-        { opacity: containerOpacity },
-      ]}
+      style={[styles.overlay, { opacity: containerOpacity }]}
     >
-      <Animated.View style={[styles.centerGroup, { transform: [{ scale: logoScale }] }]}>
+      {/* Strictly screen-centered logo: coordinates never move */}
+      <View style={styles.logoCenterWrap}>
         <Image
           source={require('../../assets/splash-icon.png')}
           style={styles.logoImage}
           resizeMode="contain"
         />
-        <Animated.Text style={[styles.brandName, { opacity: wordmarkOpacity }]}>
-          Nalampesu
-        </Animated.Text>
+      </View>
+
+      {/* Subtle brand footer rising gently at bottom */}
+      <Animated.View
+        style={[
+          styles.bottomFooter,
+          {
+            opacity: bottomTextOpacity,
+            transform: [{ translateY: bottomTextTranslateY }],
+          },
+        ]}
+      >
+        <Text style={styles.brandName}>Nalampesu</Text>
+        <Text style={styles.brandTag}>Tamil ↔ English Clinical Voice Bridge</Text>
       </Animated.View>
     </Animated.View>
   );
@@ -113,23 +122,38 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
     zIndex: 999,
   },
-  centerGroup: {
+  logoCenterWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   logoImage: {
-    width: 112,
-    height: 112,
+    width: 160,
+    height: 160,
+  },
+  bottomFooter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 52,
+    alignItems: 'center',
   },
   brandName: {
-    marginTop: 14,
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
     color: Colors.textPrimary,
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
+  },
+  brandTag: {
+    marginTop: 3,
+    fontSize: 12,
+    fontWeight: '500',
+    color: Colors.textSecondary,
   },
 });
