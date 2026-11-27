@@ -64,9 +64,12 @@ export interface DoctorSpeechResponse {
 
 export interface AISummary {
   chief_complaint: string;
+  key_points: string[];
   reported_symptoms: string[];
   pertinent_negatives: string[];
   body_sides: string[];
+  known_allergies: string[];
+  doctor_plan: string[];
   verification_flags: VerificationFlag[];
   total_turns: number;
   session_cost_inr: number;
@@ -151,25 +154,48 @@ export const generateSummary = async (sessionId: string): Promise<AISummary> => 
     ? data.verification_flags
     : [];
 
+  const rawNegatives: string[] = Array.isArray(cs.pertinent_negatives)
+    ? cs.pertinent_negatives
+    : Array.isArray(data?.pertinent_negatives)
+    ? data.pertinent_negatives
+    : [];
+
+  const rawAllergies: string[] = Array.isArray(cs.known_allergies)
+    ? cs.known_allergies
+    : Array.isArray(data?.known_allergies)
+    ? data.known_allergies
+    : [];
+
   return {
-    chief_complaint: cs.chief_complaint ?? data?.chief_complaint ?? 'General Consultation',
+    chief_complaint: cs.chief_complaint ?? data?.chief_complaint ?? 'Consultation Summary',
+    key_points: Array.isArray(cs.key_points)
+      ? cs.key_points
+      : Array.isArray(data?.key_points)
+      ? data.key_points
+      : [],
     reported_symptoms: Array.isArray(cs.reported_symptoms)
       ? cs.reported_symptoms
       : Array.isArray(data?.reported_symptoms)
       ? data.reported_symptoms
       : [],
-    pertinent_negatives: Array.isArray(cs.pertinent_negatives)
-      ? cs.pertinent_negatives
-      : Array.isArray(data?.pertinent_negatives)
-      ? data.pertinent_negatives
-      : [],
+    pertinent_negatives: rawNegatives.filter(
+      (n) => !n.toLowerCase().includes('none specifically noted'),
+    ),
     body_sides: Array.isArray(cs.affected_body_sides)
       ? cs.affected_body_sides
       : Array.isArray(data?.body_sides)
       ? data.body_sides
       : [],
+    known_allergies: rawAllergies.filter(
+      (a) => !a.toLowerCase().includes('no known drug allergies'),
+    ),
+    doctor_plan: Array.isArray(cs.doctor_plan)
+      ? cs.doctor_plan
+      : Array.isArray(data?.doctor_plan)
+      ? data.doctor_plan
+      : [],
     verification_flags: rawFlags.map((f: any) => ({
-      field: f.field ?? f.speaker ?? 'Verification',
+      field: f.field ?? f.speaker ?? 'Check',
       message: f.message ?? f.warning ?? '',
       severity: f.severity ?? 'warning',
     })),

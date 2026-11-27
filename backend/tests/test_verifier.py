@@ -57,3 +57,21 @@ def test_verify_turn_body_side_swap_trap():
     assert res["status"] == "FLAGGED"
     assert res["severity"] == "HIGH"
     assert any(f["field"] == "BODY_SIDE" for f in res["flags"])
+
+
+def test_real_conversation_around_ten_no_false_quantity_flag():
+    # Reproduces user screenshot: "ஒரு பத்து மணி போல" ("around ten in the morning")
+    # Must extract [10] cleanly instead of falsely flagging [1, 10] vs [10].
+    src = "இன்னைக்கு காலைலதான்மா விழுந்தேன். காலைல காலைலதான் ஒரு பத்து மணி போல இருக்கும். ஏறிட்டு இருந்தேன். டக்குன்னு வழுக்கிடுச்சு. விழுந்துட்டேன். காலைல வலி இருக்கு."
+    tgt = "I fell in this morning. It's around ten in the morning. I was on the climb. I slipped suddenly. I fell. I have pain in my leg."
+    res = verifier.verify_turn(src, tgt, source_lang="ta", target_lang="en")
+    assert res["status"] == "PASS"
+    assert len(res["flags"]) == 0
+
+
+def test_plural_symptom_no_false_omission_flag():
+    src = "காலையிலிருந்து தலைவலியா இருக்கு."
+    tgt = "I have been having severe headaches since morning."
+    res = verifier.verify_turn(src, tgt, source_lang="ta", target_lang="en")
+    assert res["status"] == "PASS"
+    assert len(res["flags"]) == 0

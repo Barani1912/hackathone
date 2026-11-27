@@ -53,7 +53,6 @@ const FlagItem = ({ flag }: { flag: VerificationFlag }) => (
   <View style={styles.flagItem}>
     <Ionicons name="alert-circle-outline" size={14} color={Colors.flagged} style={styles.flagIcon} />
     <View style={styles.flagTextContainer}>
-      <Text style={styles.flagField}>[{flag.field}]</Text>
       <Text style={styles.flagMessage}>{flag.message}</Text>
     </View>
   </View>
@@ -126,7 +125,7 @@ export const TurnCard: React.FC<TurnCardProps> = ({
       {/* Safety Flags Warning Box */}
       {turn.flags.length > 0 && (
         <View style={styles.flagsContainer}>
-          <Text style={styles.flagsWarningTitle}>Clinical Safety Verification Mismatch:</Text>
+          <Text style={styles.flagsWarningTitle}>Confirm with patient:</Text>
           {turn.flags.map((flag, i) => (
             <FlagItem key={i} flag={flag} />
           ))}

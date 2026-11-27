@@ -69,3 +69,76 @@ async def test_full_queue_session_lifecycle():
         assert end_res.status_code == 200
         assert end_res.json()["status"] == "PURGED"
         assert end_res.json()["turns_cleared"] == 2
+
+
+@pytest.mark.asyncio
+async def test_realistic_opd_fall_conversation_summary():
+    """
+    Reproduces the full 4-turn stair slip / leg & knee pain / 10 AM / planned scan conversation
+    from device testing and verifies that:
+    1. 'ஒரு பத்து' ('around ten') does not create a false quantity mismatch alert.
+    2. Chief complaint is specific (not generic 'General Consultation').
+    3. Key takeaways, symptoms, and doctor's scan plan are extracted cleanly.
+    4. Empty boilerplate like 'None specifically noted' is omitted.
+    """
+    from app.services.session import session_store
+    from app.services.verifier import verifier
+
+    sid = session_store.get_or_create_session(patient_label="Test OPD")
+
+    t1_tam = "படிக்கட்டி ஏறிட்டு இருக்கும்போது, தண்ணீர் வழுக்கிடுச்சும்மா. அப்படியே கீழே விழுந்துட்டேன். இந்த கால்ல இந்த முட்டி கிட்ட இடிச்சிருச்சு. நல்லா வலிக்குது."
+    t1_eng = "While ascending the steps, water slipped. I fell down. Hurt near the knee on my leg. It hurts a lot."
+    session_store.record_turn(sid, {
+        "turn_id": "t1",
+        "speaker": "patient",
+        "tamil_transcript": t1_tam,
+        "english_text": t1_eng,
+        "verification": verifier.verify_turn(t1_tam, t1_eng, "ta", "en"),
+        "cost_inr": 0.1,
+    })
+
+    t2_eng = "When did you fall down? Yesterday or today morning?"
+    session_store.record_turn(sid, {
+        "turn_id": "t2",
+        "speaker": "doctor",
+        "english_transcript": t2_eng,
+        "tamil_text": "நீங்க எப்போ விழுந்தீங்க? நேத்து இல்ல இன்னைக்கு morning-ஆ?",
+        "verification": verifier.verify_turn(t2_eng, t2_eng, "en", "en"),
+        "cost_inr": 0.1,
+    })
+
+    t3_tam = "இன்னைக்கு காலைலதான்மா விழுந்தேன். காலைல காலைலதான் ஒரு பத்து மணி போல இருக்கும். ஏறிட்டு இருந்தேன். டக்குன்னு வழுக்கிடுச்சு. விழுந்துட்டேன். காலைல வலி இருக்கு."
+    t3_eng = "I fell this morning around ten. I was climbing, slipped suddenly, and fell. I have pain in my leg."
+    session_store.record_turn(sid, {
+        "turn_id": "t3",
+        "speaker": "patient",
+        "tamil_transcript": t3_tam,
+        "english_text": t3_eng,
+        "verification": verifier.verify_turn(t3_tam, t3_eng, "ta", "en"),
+        "cost_inr": 0.1,
+    })
+
+    t4_eng = "After tomorrow, then we can take a scan, then we can check it."
+    session_store.record_turn(sid, {
+        "turn_id": "t4",
+        "speaker": "doctor",
+        "english_transcript": t4_eng,
+        "tamil_text": "நாளைக்கு அப்புறம், நம்ம scan எடுத்து check பண்ணலாம்.",
+        "verification": verifier.verify_turn(t4_eng, t4_eng, "en", "en"),
+        "cost_inr": 0.1,
+    })
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        sum_res = await client.post("/api/v1/session/summary", json={"session_id": sid})
+        assert sum_res.status_code == 200
+        cs = sum_res.json()["clinical_summary"]
+
+        assert cs["chief_complaint"] != "General Consultation"
+        assert len(cs["key_points"]) >= 2
+        assert any("scan" in p.lower() for p in cs["doctor_plan"])
+        assert "Fall Injury" in cs["reported_symptoms"]
+        assert "Leg Pain" in cs["reported_symptoms"]
+        assert cs["pertinent_negatives"] == []
+        assert cs["flagged_verification_alerts"] == []
+
+        session_store.end_session(sid)

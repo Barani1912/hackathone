@@ -148,35 +148,40 @@ class VerificationEngine:
             flags.append({
                 "field": "NEGATION",
                 "severity": "HIGH",
-                "message": f"Negation mismatch: Source {'is negative' if src_negation else 'is affirmative'}, but translation {'is negative' if tgt_negation else 'is affirmative'}."
+                "message": "Yes/No meaning may differ between Tamil and English — please confirm directly with the patient."
             })
             severity = "HIGH"
 
         # 3. Number / Quantity Check (CRITICAL)
         if set(src_numbers) != set(tgt_numbers):
+            src_str = ", ".join(str(n) for n in src_numbers) if src_numbers else "none"
+            tgt_str = ", ".join(str(n) for n in tgt_numbers) if tgt_numbers else "none"
             flags.append({
                 "field": "QUANTITY",
                 "severity": "HIGH",
-                "message": f"Quantity mismatch: Source detected {src_numbers}, but translation detected {tgt_numbers}."
+                "message": f"Number or timing check: Tamil mentioned {src_str}, English translated as {tgt_str}. Please confirm with the patient."
             })
             severity = "HIGH"
 
         # 4. Body Side Check (HIGH)
         if set(src_sides) != set(tgt_sides):
+            src_str = ", ".join(src_sides) if src_sides else "unspecified"
+            tgt_str = ", ".join(tgt_sides) if tgt_sides else "unspecified"
             flags.append({
                 "field": "BODY_SIDE",
                 "severity": "HIGH",
-                "message": f"Body side discrepancy: Source indicated {src_sides}, but translation has {tgt_sides}."
+                "message": f"Body side check: Tamil noted {src_str}, English noted {tgt_str}. Confirm affected side."
             })
             severity = "HIGH"
 
         # 5. Symptom Check (MEDIUM)
         missing_symptoms = set(src_symptoms) - set(tgt_symptoms)
         if missing_symptoms:
+            readable = ", ".join(s.replace("_", " ") for s in sorted(missing_symptoms))
             flags.append({
                 "field": "SYMPTOM",
                 "severity": "MEDIUM",
-                "message": f"Potential symptom omission: Source mentions {list(missing_symptoms)}, missing in translation."
+                "message": f"'{readable}' was mentioned in Tamil and may have translated differently — please confirm with the patient."
             })
             if severity != "HIGH":
                 severity = "MEDIUM"
@@ -184,10 +189,11 @@ class VerificationEngine:
         # 6. Allergy Check (HIGH)
         missing_allergies = set(src_allergies) - set(tgt_allergies)
         if missing_allergies:
+            readable = ", ".join(sorted(missing_allergies))
             flags.append({
                 "field": "ALLERGY",
                 "severity": "HIGH",
-                "message": f"Allergy marker discrepancy: {list(missing_allergies)}."
+                "message": f"Allergy reference ({readable}) may be unclear — please verify directly with the patient."
             })
             severity = "HIGH"
 

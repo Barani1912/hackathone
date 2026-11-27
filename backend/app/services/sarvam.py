@@ -229,17 +229,37 @@ class SarvamClient:
                 "model": chosen_model,
                 "mock": False
             }
+        except RuntimeError as e:
+            if "Event loop is closed" in str(e) and AsyncSarvamAI is not None:
+                try:
+                    fresh_client = AsyncSarvamAI(api_subscription_key=self.api_key)
+                    chosen_model = model or settings.SARVAM_CHAT_MODEL
+                    resp = await fresh_client.chat.completions(
+                        model=chosen_model,
+                        messages=messages,
+                        temperature=temperature
+                    )
+                    content = resp.choices[0].message.content if resp.choices else ""
+                    return {
+                        "content": content,
+                        "model": chosen_model,
+                        "mock": False
+                    }
+                except Exception as retry_err:
+                    logger.warning(f"Sarvam Chat retry failed: {retry_err}. Falling back to mock response.")
+            else:
+                logger.warning(f"Sarvam Chat runtime failed: {e}. Falling back to mock response.")
         except Exception as e:
             logger.warning(f"Sarvam Chat failed: {e}. Falling back to mock response.")
-            return {
-                "content": (
-                    "**CHIEF COMPLAINT:** Unilateral left-side headache for 3 days.\n"
-                    "**SYMPTOMS:** Severe pulsing pain, exacerbated by light.\n"
-                    "**PERTINENT NEGATIVES:** No fever, no nausea, no vision blurring.\n"
-                    "**SAFETY FLAGS:** None detected."
-                ),
-                "model": "sarvam-105b-conversations-mock",
-                "mock": True
-            }
+        return {
+            "content": (
+                "**CHIEF COMPLAINT:** Unilateral left-side headache for 3 days.\n"
+                "**SYMPTOMS:** Severe pulsing pain, exacerbated by light.\n"
+                "**PERTINENT NEGATIVES:** No fever, no nausea, no vision blurring.\n"
+                "**SAFETY FLAGS:** None detected."
+            ),
+            "model": "sarvam-105b-conversations-mock",
+            "mock": True
+        }
 
 sarvam_client = SarvamClient()

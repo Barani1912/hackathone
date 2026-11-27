@@ -17,9 +17,14 @@ type Props = {
 };
 
 const SectionCard = ({
-  icon, title, children,
-}: { icon: keyof typeof Ionicons.glyphMap; title: string; children: React.ReactNode }) => (
-  <View style={styles.sectionCard}>
+  icon, title, children, highlight = false,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  children: React.ReactNode;
+  highlight?: boolean;
+}) => (
+  <View style={[styles.sectionCard, highlight && styles.sectionCardHighlight]}>
     <View style={styles.sectionHeader}>
       <Ionicons name={icon} size={16} color={Colors.primary} />
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -35,13 +40,20 @@ const BulletItem = ({ text }: { text: string }) => (
   </View>
 );
 
+const ChipList = ({ items }: { items: string[] }) => (
+  <View style={styles.chipRow}>
+    {items.map((item, i) => (
+      <View key={i} style={styles.chip}>
+        <Text style={styles.chipText}>{item}</Text>
+      </View>
+    ))}
+  </View>
+);
+
 const FlagCard = ({ flag }: { flag: VerificationFlag }) => (
   <View style={styles.flagCard}>
-    <Ionicons name="warning-outline" size={15} color={Colors.flagged} />
-    <View style={styles.flagContent}>
-      <Text style={styles.flagField}>[{flag.field}]</Text>
-      <Text style={styles.flagMessage}>{flag.message}</Text>
-    </View>
+    <Ionicons name="alert-circle-outline" size={15} color={Colors.flagged} style={{ marginTop: 2 }} />
+    <Text style={styles.flagMessage}>{flag.message}</Text>
   </View>
 );
 
@@ -69,12 +81,12 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleConfirmWipe = () => {
     Alert.alert(
-      'Confirm & Auto-Wipe Patient Data',
-      'This will permanently delete all spoken turns and clinical notes from device RAM as mandated by India\'s DPDP Act 2023.\n\nProceed to next patient?',
+      'Finish & Clear Consultation?',
+      'All conversation text and audio will be permanently wiped from device memory so you are ready for the next patient.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Confirm & Wipe',
+          text: 'Clear & Next Patient',
           style: 'destructive',
           onPress: doWipe,
         },
@@ -89,18 +101,26 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
         await endSession(state.sessionId);
       }
     } catch {
-      // Even if backend call fails, we still wipe locally
+      // Wipe locally even if network fails
     } finally {
       clearSession();
       navigation.reset({ index: 0, routes: [{ name: 'Consultation' }] });
     }
   };
 
+  const hasKeyPoints = summary.key_points?.length > 0;
+  const hasDoctorPlan = summary.doctor_plan?.length > 0;
+  const hasSymptoms = summary.reported_symptoms?.length > 0;
+  const hasBodySides = summary.body_sides?.length > 0;
+  const hasNegatives = summary.pertinent_negatives?.length > 0;
+  const hasAllergies = summary.known_allergies?.length > 0;
+  const hasFlags = summary.verification_flags?.length > 0;
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {/* Header bar with safe insets */}
+      {/* Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -111,8 +131,8 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
         </TouchableOpacity>
 
         <View style={styles.headerTitleGroup}>
-          <Text style={styles.headerTitle}>AI Clinical Summary</Text>
-          <Text style={styles.headerSub}>Ephemeral Clinical Notes</Text>
+          <Text style={styles.headerTitle}>Clinical Summary</Text>
+          <Text style={styles.headerSub}>Consultation Handover Notes</Text>
         </View>
 
         <View style={styles.headerSpacer} />
@@ -123,71 +143,87 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* DPDP Compliance Notice */}
-        <View style={styles.dpdpBanner}>
-          <Ionicons name="shield-checkmark" size={18} color={Colors.primary} />
-          <Text style={styles.dpdpText}>
-            DPDP Act 2023 Compliant: All consultation data resides strictly in ephemeral RAM and is wiped immediately upon completion.
-          </Text>
-        </View>
-
         {/* Chief Complaint */}
-        <SectionCard icon="medkit-outline" title="Chief Complaint">
-          <Text style={styles.chiefText}>{summary.chief_complaint || 'Not specified'}</Text>
+        <SectionCard icon="medkit-outline" title="Chief Complaint" highlight>
+          <Text style={styles.chiefText}>{summary.chief_complaint || 'Consultation Recorded'}</Text>
         </SectionCard>
 
+        {/* Key Clinical Points (History of Present Illness) */}
+        {hasKeyPoints && (
+          <SectionCard icon="list-outline" title="Key Takeaways">
+            {summary.key_points.map((pt, i) => (
+              <BulletItem key={i} text={pt} />
+            ))}
+          </SectionCard>
+        )}
+
+        {/* Doctor's Plan / Next Steps */}
+        {hasDoctorPlan && (
+          <SectionCard icon="clipboard-outline" title="Plan & Next Steps">
+            {summary.doctor_plan.map((plan, i) => (
+              <BulletItem key={i} text={plan} />
+            ))}
+          </SectionCard>
+        )}
+
         {/* Reported Symptoms */}
-        {summary.reported_symptoms?.length > 0 && (
-          <SectionCard icon="fitness-outline" title="Reported Symptoms">
-            {summary.reported_symptoms.map((s, i) => (
-              <BulletItem key={i} text={s} />
-            ))}
+        {hasSymptoms && (
+          <SectionCard icon="fitness-outline" title="Symptoms Mentioned">
+            <ChipList items={summary.reported_symptoms} />
           </SectionCard>
         )}
 
-        {/* Body Sides */}
-        {summary.body_sides?.length > 0 && (
-          <SectionCard icon="body-outline" title="Body Sides / Locations">
-            {summary.body_sides.map((s, i) => (
-              <BulletItem key={i} text={s} />
-            ))}
+        {/* Affected Body Sides / Locations */}
+        {hasBodySides && (
+          <SectionCard icon="body-outline" title="Affected Area">
+            <ChipList items={summary.body_sides} />
           </SectionCard>
         )}
 
-        {/* Pertinent Negatives */}
-        {summary.pertinent_negatives?.length > 0 && (
-          <SectionCard icon="close-circle-outline" title="Pertinent Negatives">
+        {/* Pertinent Negatives (only shown if patient denied something) */}
+        {hasNegatives && (
+          <SectionCard icon="close-circle-outline" title="Patient Denied">
             {summary.pertinent_negatives.map((s, i) => (
               <BulletItem key={i} text={s} />
             ))}
           </SectionCard>
         )}
 
-        {/* Verification Flags */}
-        {summary.verification_flags?.length > 0 && (
-          <SectionCard icon="alert-circle-outline" title={`Verification Alerts (${summary.verification_flags.length})`}>
+        {/* Known Allergies (only shown if reported) */}
+        {hasAllergies && (
+          <SectionCard icon="alert-outline" title="Allergies Mentioned">
+            <ChipList items={summary.known_allergies} />
+          </SectionCard>
+        )}
+
+        {/* Items to Double-Check (plain clinical notes only) */}
+        {hasFlags && (
+          <SectionCard icon="alert-circle-outline" title="Items to Confirm">
             {summary.verification_flags.map((f, i) => (
               <FlagCard key={i} flag={f} />
             ))}
           </SectionCard>
         )}
 
-        {/* Session Metrics */}
+        {/* Compact Meta Row */}
         <View style={styles.statsRow}>
-          <StatBox label="Total Turns" value={String(summary.total_turns ?? 0)} />
-          <StatBox label="Generated" value={summary.generated_at ? new Date(summary.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'} />
+          <StatBox label="Spoken Turns" value={String(summary.total_turns ?? 0)} />
+          <StatBox
+            label="Generated"
+            value={
+              summary.generated_at
+                ? new Date(summary.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : 'Now'
+            }
+          />
         </View>
 
-        {/* Clinical Disclaimer */}
-        <View style={styles.disclaimerBox}>
-          <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} style={{ marginTop: 1 }} />
-          <Text style={styles.disclaimerText}>
-            Communication aid only. Not for medical diagnosis or prescription. All clinical decisions rest with the attending medical professional.
-          </Text>
-        </View>
+        <Text style={styles.disclaimerText}>
+          Communication aid only • Verify clinical decisions directly with the patient
+        </Text>
       </ScrollView>
 
-      {/* Footer Wipe Action */}
+      {/* Footer Clear Action */}
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 6 }]}>
         <TouchableOpacity
           style={[styles.wipeBtn, wiping && styles.wipeBtnDisabled]}
@@ -199,8 +235,8 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
             <ActivityIndicator color="#FFFFFF" size="small" />
           ) : (
             <>
-              <Ionicons name="trash-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.wipeBtnText}>Confirm & Auto-Wipe (Next Patient)</Text>
+              <Ionicons name="checkmark-done-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.wipeBtnText}>Done & Clear Session</Text>
             </>
           )}
         </TouchableOpacity>
@@ -272,7 +308,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: Colors.textSecondary,
     marginTop: 1,
   },
@@ -286,23 +322,6 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
-  dpdpBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: Colors.primaryMuted,
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-  },
-  dpdpText: {
-    flex: 1,
-    fontSize: 12,
-    color: Colors.primaryDark,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
   sectionCard: {
     backgroundColor: Colors.bgCard,
     borderRadius: 14,
@@ -314,6 +333,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
+  },
+  sectionCardHighlight: {
+    backgroundColor: Colors.primaryMuted,
+    borderColor: '#BAE6FD',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -330,14 +353,14 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   chiefText: {
-    fontSize: 15,
+    fontSize: 16,
     color: Colors.textPrimary,
-    fontWeight: '600',
-    lineHeight: 22,
+    fontWeight: '700',
+    lineHeight: 23,
   },
   bulletRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
     marginVertical: 4,
   },
@@ -346,12 +369,31 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: Colors.primary,
+    marginTop: 7,
   },
   bulletText: {
     fontSize: 14,
     color: Colors.textPrimary,
     flex: 1,
     lineHeight: 20,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    backgroundColor: Colors.primaryMuted,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 16,
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.primaryDark,
   },
   flagCard: {
     flexDirection: 'row',
@@ -360,27 +402,20 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.flaggedLight,
     borderWidth: 1,
     borderColor: Colors.flaggedBorder,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 10,
+    padding: 11,
     marginVertical: 4,
   },
-  flagContent: {
-    flex: 1,
-  },
-  flagField: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.flagged,
-  },
   flagMessage: {
-    fontSize: 12,
+    flex: 1,
+    fontSize: 13,
     color: Colors.textPrimary,
-    marginTop: 1,
+    lineHeight: 19,
   },
   statsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
+    marginTop: 2,
   },
   statBox: {
     flex: 1,
@@ -396,28 +431,19 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.primaryDark,
     marginBottom: 2,
+    fontVariant: ['tabular-nums'],
   },
   statLabel: {
     fontSize: 11,
     color: Colors.textSecondary,
     fontWeight: '500',
   },
-  disclaimerBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    padding: 12,
-    backgroundColor: Colors.bgCardAlt,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginTop: 4,
-  },
   disclaimerText: {
-    flex: 1,
     fontSize: 11,
-    color: Colors.textSecondary,
-    lineHeight: 16,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 6,
   },
   footer: {
     backgroundColor: Colors.bgCard,
@@ -432,7 +458,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     backgroundColor: Colors.primary,
-    paddingVertical: 16,
+    paddingVertical: 15,
     borderRadius: 14,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 2 },

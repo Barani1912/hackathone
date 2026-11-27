@@ -436,7 +436,7 @@ async def get_session_summary(request: Request, session_id: Optional[str] = Form
     if not sid:
         raise HTTPException(status_code=400, detail="session_id is required")
 
-    summary = session_store.generate_session_summary(sid)
+    summary = await session_store.generate_session_summary(sid)
     if "error" in summary:
         raise HTTPException(status_code=404, detail=summary["error"])
     return summary
