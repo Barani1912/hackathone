@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
   ScrollView, ActivityIndicator, Dimensions,
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../constants/colors';
 import { PREDEFINED_QUESTIONS, CATEGORY_LABELS, PredefinedQuestion } from '../constants/predefinedQuestions';
 import { getPredefinedAudio } from '../constants/predefinedAudioMap';
-import { playLocalAudio, playBase64Audio } from '../services/audioUtils';
+import { playLocalAudio, playBase64Audio, stopAudio } from '../services/audioUtils';
 import { BASE_URL } from '../services/api';
 import axios from 'axios';
 
@@ -46,6 +46,13 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
   const tabScrollRef = useRef<any>(null);
   const tabLayoutsRef = useRef<Record<number, { x: number; width: number }>>({});
   const lastVariationRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!visible) {
+      stopAudio();
+      setPlayingId(null);
+    }
+  }, [visible]);
 
   const getQuestionsForCategory = (cat: CategoryKey): PredefinedQuestion[] => {
     const items = PREDEFINED_QUESTIONS.filter((q) => q.category === cat);
@@ -123,6 +130,9 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
     const w = e.nativeEvent.layout.width;
     if (w > 0 && Math.abs(w - pageWidth) > 1) {
       setPageWidth(w);
+      if (selectedIdx > 0) {
+        pagerRef.current?.scrollTo({ x: selectedIdx * w, animated: false });
+      }
     }
   };
 

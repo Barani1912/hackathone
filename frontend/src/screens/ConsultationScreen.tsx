@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Alert, ActivityIndicator, Modal, TextInput, Image,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +14,7 @@ import { TurnCard } from '../components/TurnCard';
 import { PredefinedDrawer } from '../components/PredefinedDrawer';
 import {
   startSession, submitPatientAudio, submitDoctorAudio, generateSummary,
-  correctTurn, endSession, Turn, PatientSpeechResponse, DoctorSpeechResponse,
+  correctTurn, endSession, synthesizeTamilTts, Turn, PatientSpeechResponse, DoctorSpeechResponse,
 } from '../services/api';
 import {
   startRecording, stopRecording, requestMicPermission, playBase64Audio,
@@ -107,8 +108,8 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleStopAny = () => {
-    if (activeRecorder.current === 'patient') handlePatientPress();
-    else if (activeRecorder.current === 'doctor') handleDoctorPress();
+    if (activeRecorder.current === 'patient') handlePatientPressRef.current();
+    else if (activeRecorder.current === 'doctor') handleDoctorPressRef.current();
   };
 
   // ── Append turn helper ─────────────────────────────────────────────────────
@@ -199,9 +200,6 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
         const resp: DoctorSpeechResponse = await submitDoctorAudio(
           sid, result.base64, result.mimeType,
         );
-        if (resp.tts_audio_b64) {
-          playBase64Audio(resp.tts_audio_b64, 'audio/wav').catch(() => {});
-        }
         const turn: Turn = {
           turn_id: resp.turn_id,
           speaker: 'doctor',
@@ -214,6 +212,12 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
           timestamp: new Date().toISOString(),
         };
         addTurn(turn);
+
+        if (resp.tts_audio_b64) {
+          playBase64Audio(resp.tts_audio_b64, 'audio/wav').catch((err) => {
+            console.warn('Auto-play Tamil audio failed:', err);
+          });
+        }
       } catch (err: any) {
         Alert.alert('Connection Error', err?.response?.data?.detail ?? 'Failed to process doctor speech. Please try again.');
       } finally {
@@ -222,14 +226,32 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     }
   }, [doctorState, permissionGranted, ensureSessionId]);
 
+  const handlePatientPressRef = useRef(handlePatientPress);
+  handlePatientPressRef.current = handlePatientPress;
+  const handleDoctorPressRef = useRef(handleDoctorPress);
+  handleDoctorPressRef.current = handleDoctorPress;
+
   // ── Replay Audio ───────────────────────────────────────────────────────────
   const handleReplayTurn = async (turn: Turn) => {
-    if (!turn.tts_audio_b64) return;
+    if (replayingTurnId === turn.turn_id) return;
     setReplayingTurnId(turn.turn_id);
     try {
-      await playBase64Audio(turn.tts_audio_b64, 'audio/wav');
-    } catch (e) {
+      let audioB64 = turn.tts_audio_b64;
+      if (!audioB64 && turn.target_text) {
+        audioB64 = await synthesizeTamilTts(turn.target_text);
+        if (audioB64) {
+          updateTurn(turn.turn_id, { tts_audio_b64: audioB64 });
+          setTurns([...getState().turns]);
+        }
+      }
+      if (!audioB64) {
+        Alert.alert('Audio Unavailable', 'Could not load Tamil speech audio for this turn.');
+        return;
+      }
+      await playBase64Audio(audioB64, 'audio/wav');
+    } catch (e: any) {
       console.warn('Playback error', e);
+      Alert.alert('Playback Error', e?.message ?? 'Unable to play Tamil audio on this device.');
     } finally {
       setReplayingTurnId(null);
     }
@@ -303,7 +325,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     setGenerating(true);
     try {
       const sid = await ensureSessionId();
-      const summary = await generateSummary(sid);
+      const summary = await generateSummary(sid, turns);
       setAiSummary(summary);
       navigation.navigate('Summary');
     } catch (err: any) {
@@ -414,7 +436,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
             speakerType="patient"
             state={patientState}
             onPress={handlePatientPress}
-            disabled={doctorState === 'recording' || generating}
+            disabled={doctorState !== 'idle' || generating}
           />
           <MicButton
             label="Doctor Speaking"
@@ -422,14 +444,15 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
             speakerType="doctor"
             state={doctorState}
             onPress={handleDoctorPress}
-            disabled={patientState === 'recording' || generating}
+            disabled={patientState !== 'idle' || generating}
           />
         </View>
 
         {/* Predefined Questions Drawer CTA */}
         <TouchableOpacity
-          style={styles.predefinedBtn}
+          style={[styles.predefinedBtn, (isAnyRecording || generating) && { opacity: 0.5 }]}
           onPress={() => setDrawerVisible(true)}
+          disabled={isAnyRecording || generating}
           activeOpacity={0.8}
         >
           <View style={styles.predefinedLeft}>
@@ -472,12 +495,17 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Manual Turn Correction Modal */}
       <Modal visible={Boolean(editingTurn)} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleGroup}>
                 <Ionicons name="create-outline" size={18} color={Colors.primary} />
-                <Text style={styles.modalTitle}>Edit Spoken Turn</Text>
+                <Text style={styles.modalTitle}>
+                  {editingTurn?.speaker === 'doctor' ? 'Edit English Text' : 'Edit Tamil Text'}
+                </Text>
               </View>
               <TouchableOpacity onPress={() => setEditingTurn(null)}>
                 <Ionicons name="close" size={20} color={Colors.textSecondary} />
@@ -485,7 +513,9 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <Text style={styles.modalSub}>
-              Correct any speech recognition mismatch. The system will re-translate and update notes.
+              {editingTurn?.speaker === 'doctor'
+                ? 'Updates the Tamil translation and plays the corrected voice to the patient.'
+                : 'Updates the English clinical translation.'}
             </Text>
 
             <TextInput
@@ -508,9 +538,12 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalSaveBtn, isSavingCorrection && styles.modalSaveDisabled]}
+                style={[
+                  styles.modalSaveBtn,
+                  (isSavingCorrection || !editText.trim()) && styles.modalSaveDisabled,
+                ]}
                 onPress={handleSaveCorrection}
-                disabled={isSavingCorrection}
+                disabled={isSavingCorrection || !editText.trim()}
               >
                 {isSavingCorrection ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -520,7 +553,7 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

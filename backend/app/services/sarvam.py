@@ -60,7 +60,10 @@ class SarvamClient:
         if self.is_mock or not self.client:
             return self._mock_stt(language_code, estimated_duration_sec)
 
-        file_tuple = (filename, audio_bytes, "audio/wav")
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "wav"
+        mime_map = {"m4a": "audio/mp4", "mp4": "audio/mp4", "mp3": "audio/mpeg", "webm": "audio/webm"}
+        file_mime = mime_map.get(ext, "audio/wav")
+        file_tuple = (filename, audio_bytes, file_mime)
         
         try:
             if mode == "translate":
@@ -163,7 +166,15 @@ class SarvamClient:
         Bulbul v4 Flash Tamil TTS.
         Synthesizes human-like speech for doctor instructions to patient.
         """
-        char_count = len(text)
+        clean_text = (text or "").strip()
+        if not clean_text:
+            return {"audio_url": "", "audio_base64": "", "char_count": 0, "cost_inr": 0.0, "mock": True}
+
+        # Sarvam Bulbul TTS expects <= 500 characters per request
+        if len(clean_text) > 490:
+            clean_text = clean_text[:490]
+
+        char_count = len(clean_text)
         chosen_speaker = speaker or settings.SARVAM_TTS_DEFAULT_SPEAKER
         if chosen_speaker in ("meera", "arvind"):
             chosen_speaker = settings.SARVAM_TTS_DEFAULT_SPEAKER
@@ -173,7 +184,7 @@ class SarvamClient:
 
         try:
             resp = await self.client.text_to_speech.convert(
-                text=text,
+                text=clean_text,
                 language_code=target_lang,
                 model=settings.SARVAM_TTS_MODEL,
                 speaker=chosen_speaker

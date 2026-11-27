@@ -241,11 +241,12 @@ async def correct_turn(payload: CorrectionRequest):
     re-runs safety verification, and regenerates Tamil TTS when speaker is doctor.
     """
     turn = session_store.get_turn(payload.turn_id)
-    if not turn:
-        raise HTTPException(status_code=404, detail="Turn not found in active session.")
-
-    speaker = turn.get("speaker", "doctor" if payload.target_language == "ta" else "patient")
-    new_audio_url = turn.get("audio_url", "")
+    speaker = (
+        turn.get("speaker")
+        if turn
+        else ("doctor" if payload.target_language == "ta" else "patient")
+    )
+    new_audio_url = turn.get("audio_url", "") if turn else ""
     tts_audio_b64 = ""
     cost = 0.0
 
@@ -314,7 +315,8 @@ async def correct_turn(payload: CorrectionRequest):
             "is_manually_corrected": True
         }
 
-    session_store.update_turn(payload.turn_id, updates)
+    if turn:
+        session_store.update_turn(payload.turn_id, updates)
 
     return {
         "turn_id": payload.turn_id,
@@ -365,6 +367,21 @@ async def tts_predefined_question(request: Request):
         "spoken_text": spoken_text,
         "audio_b64": tts_res.get("audio_base64", ""),
         "audio_url": tts_res.get("audio_url", "")
+    }
+
+
+@router.post("/tts/speak")
+async def tts_speak_text(request: Request):
+    """On-demand Tamil TTS fallback for Replay Tamil if cached audio was missing."""
+    body = await request.json()
+    text = (body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="text is required")
+    target_lang = body.get("language_code", "ta-IN")
+    tts_res = await sarvam_client.text_to_speech(text, target_lang=target_lang)
+    return {
+        "audio_b64": tts_res.get("audio_base64", ""),
+        "cost_inr": tts_res.get("cost_inr", 0.0),
     }
 
 @router.get("/scenarios/benchmark")
@@ -422,19 +439,49 @@ async def get_session_turns(session_id: str):
 async def get_session_summary(request: Request, session_id: Optional[str] = Form(None)):
     """
     Synthesizes an AI structured consultation draft summary across all collected turns.
-    Accepts Form parameter OR JSON body {"session_id": "..."}.
+    Accepts Form parameter OR JSON body {"session_id": "...", "turns": [...]}.
+    If the server restarted and lost in-memory state, rehydrates transparently from client turns.
     """
     sid = session_id
+    fallback_turns: Optional[List[Dict[str, Any]]] = None
     if not sid:
         content_type = request.headers.get("content-type", "")
         if "application/json" in content_type:
             try:
                 body = await request.json()
                 sid = body.get("session_id")
+                if isinstance(body.get("turns"), list):
+                    fallback_turns = body["turns"]
             except Exception:
                 pass
     if not sid:
         raise HTTPException(status_code=400, detail="session_id is required")
+
+    if sid not in session_store.sessions and fallback_turns:
+        session_store.get_or_create_session(sid)
+        for ft in fallback_turns:
+            sp = ft.get("speaker", "patient")
+            src = ft.get("source_text", "")
+            tgt = ft.get("target_text", "")
+            v_res = verifier.verify_turn(
+                source_text=src,
+                target_text=tgt,
+                source_lang="ta" if sp == "patient" else "en",
+                target_lang="en" if sp == "patient" else "ta",
+            )
+            turn_record = {
+                "turn_id": ft.get("turn_id") or f"turn_{uuid.uuid4().hex[:8]}",
+                "speaker": sp,
+                "verification": v_res,
+                "cost_inr": float(ft.get("cost_inr", 0.0) or 0.0),
+            }
+            if sp == "patient":
+                turn_record["tamil_transcript"] = src
+                turn_record["english_text"] = tgt
+            else:
+                turn_record["english_transcript"] = src
+                turn_record["tamil_text"] = tgt
+            session_store.record_turn(sid, turn_record)
 
     summary = await session_store.generate_session_summary(sid)
     if "error" in summary:

@@ -72,7 +72,7 @@ export const TurnCard: React.FC<TurnCardProps> = ({
       ? Colors.primary
       : Colors.doctor;
 
-  const hasAudio = Boolean(turn.tts_audio_b64);
+  const hasAudio = Boolean(turn.tts_audio_b64) || !isPatient;
 
   return (
     <View style={[styles.card, { borderLeftColor: accentColor }]}>

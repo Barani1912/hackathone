@@ -143,9 +143,21 @@ export const correctTurn = async (
   return data;
 };
 
-export const generateSummary = async (sessionId: string): Promise<AISummary> => {
+export const generateSummary = async (
+  sessionId: string,
+  localTurns?: Turn[],
+): Promise<AISummary> => {
   const { data } = await client.post('/session/summary', {
     session_id: sessionId,
+    turns: localTurns?.map((t) => ({
+      turn_id: t.turn_id,
+      speaker: t.speaker,
+      source_text: t.source_text,
+      target_text: t.target_text,
+      verification_status: t.verification_status,
+      flags: t.flags,
+      cost_inr: t.cost_inr,
+    })),
   });
   const cs = data?.clinical_summary ?? {};
   const rawFlags = Array.isArray(cs.flagged_verification_alerts)
@@ -229,5 +241,13 @@ export const getBudgetStatus = async (): Promise<BudgetStatus> => {
 export const getSessionTurns = async (sessionId: string): Promise<Turn[]> => {
   const { data } = await client.get(`/session/turns?session_id=${sessionId}`);
   return data;
+};
+
+export const synthesizeTamilTts = async (text: string): Promise<string> => {
+  const { data } = await client.post('/tts/speak', {
+    text,
+    language_code: 'ta-IN',
+  });
+  return data?.audio_b64 ?? '';
 };
 
