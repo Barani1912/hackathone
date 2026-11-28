@@ -1,8 +1,8 @@
 {
-  "total_spent_inr": 6.839,
-  "total_speech_seconds": 96.0,
-  "total_translation_chars": 2670,
-  "total_tts_chars": 715,
+  "total_spent_inr": 8.751,
+  "total_speech_seconds": 108.0,
+  "total_translation_chars": 3222,
+  "total_tts_chars": 1425,
   "hard_cap_inr": 400.0,
-  "remaining_budget_inr": 393.161
+  "remaining_budget_inr": 391.249
 }

@@ -12,6 +12,7 @@ import { Colors } from '../constants/colors';
 import { MicButton, RecordingState } from '../components/MicButton';
 import { TurnCard } from '../components/TurnCard';
 import { PredefinedDrawer } from '../components/PredefinedDrawer';
+import { ConfirmModal } from '../components/ConfirmModal';
 import {
   startSession, submitPatientAudio, submitDoctorAudio, generateSummary,
   correctTurn, endSession, synthesizeTamilTts, Turn, PatientSpeechResponse, DoctorSpeechResponse,
@@ -45,6 +46,10 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
   const [editText, setEditText] = useState('');
   const [isSavingCorrection, setIsSavingCorrection] = useState(false);
   const [replayingTurnId, setReplayingTurnId] = useState<string | null>(null);
+
+  // Custom Branded Confirm / Alert Modals
+  const [confirmResetVisible, setConfirmResetVisible] = useState(false);
+  const [infoModal, setInfoModal] = useState<{ title: string; message: string } | null>(null);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const scrollRef = useRef<any>(null);
@@ -294,32 +299,27 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
 
   // ── Quick Clear / Start Fresh ──────────────────────────────────────────────
   const handleClearSession = () => {
-    Alert.alert(
-      'Start New Consultation?',
-      'This will clear the current conversation from device memory.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear & Reset',
-          style: 'destructive',
-          onPress: async () => {
-            const sid = getState().sessionId;
-            clearSession();
-            setTurns([]);
-            if (sid) {
-              endSession(sid).catch(() => {});
-            }
-            ensureSessionId().catch(() => {});
-          },
-        },
-      ],
-    );
+    setConfirmResetVisible(true);
+  };
+
+  const handleConfirmReset = async () => {
+    setConfirmResetVisible(false);
+    const sid = getState().sessionId;
+    clearSession();
+    setTurns([]);
+    if (sid) {
+      endSession(sid).catch(() => {});
+    }
+    ensureSessionId().catch(() => {});
   };
 
   // ── Generate summary ───────────────────────────────────────────────────────
   const handleGenerateSummary = async () => {
     if (turns.length === 0) {
-      Alert.alert('No turns recorded', 'Please record at least one patient or doctor turn before generating a summary.');
+      setInfoModal({
+        title: 'No Turns Recorded',
+        message: 'Please record at least one patient or doctor turn before generating a clinical summary.',
+      });
       return;
     }
     setGenerating(true);
@@ -555,6 +555,33 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Branded Confirm Reset Modal */}
+      <ConfirmModal
+        visible={confirmResetVisible}
+        title="Start New Consultation?"
+        message="This will clear the current conversation from device memory."
+        confirmText="Clear & Reset"
+        cancelText="Cancel"
+        isDestructive={true}
+        icon="refresh-outline"
+        complianceNote="DPDP 2023 Compliant • Ephemeral Memory Wipe"
+        onConfirm={handleConfirmReset}
+        onCancel={() => setConfirmResetVisible(false)}
+      />
+
+      {/* Branded Info Modal (e.g., No turns recorded) */}
+      <ConfirmModal
+        visible={infoModal !== null}
+        title={infoModal?.title ?? ''}
+        message={infoModal?.message ?? ''}
+        confirmText="Got It"
+        cancelText={null}
+        isDestructive={false}
+        icon="information-circle-outline"
+        onConfirm={() => setInfoModal(null)}
+        onCancel={() => setInfoModal(null)}
+      />
     </View>
   );
 };

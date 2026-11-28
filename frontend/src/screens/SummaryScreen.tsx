@@ -10,6 +10,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Colors } from '../constants/colors';
 import { endSession, VerificationFlag } from '../services/api';
 import { getState, clearSession } from '../store/sessionStore';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { RootStackParamList } from '../../App';
 
 type Props = {
@@ -60,6 +61,7 @@ const FlagCard = ({ flag }: { flag: VerificationFlag }) => (
 export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [wiping, setWiping] = useState(false);
+  const [confirmWipeVisible, setConfirmWipeVisible] = useState(false);
   const state = getState();
   const summary = state.aiSummary;
 
@@ -80,18 +82,12 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
   }
 
   const handleConfirmWipe = () => {
-    Alert.alert(
-      'Finish & Clear Consultation?',
-      'All conversation text and audio will be permanently wiped from device memory so you are ready for the next patient.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear & Next Patient',
-          style: 'destructive',
-          onPress: doWipe,
-        },
-      ],
-    );
+    setConfirmWipeVisible(true);
+  };
+
+  const handleExecuteWipe = async () => {
+    setConfirmWipeVisible(false);
+    await doWipe();
   };
 
   const doWipe = async () => {
@@ -241,6 +237,21 @@ export const SummaryScreen: React.FC<Props> = ({ navigation }) => {
           )}
         </TouchableOpacity>
       </View>
+
+      {/* Branded Confirm Wipe Modal */}
+      <ConfirmModal
+        visible={confirmWipeVisible}
+        title="Finish & Clear Consultation?"
+        message="All conversation text and audio will be permanently wiped from device memory so you are ready for the next patient."
+        confirmText="Clear & Next Patient"
+        cancelText="Cancel"
+        isDestructive={true}
+        icon="trash-outline"
+        complianceNote="DPDP 2023 Compliant • Ephemeral Memory Wipe"
+        isLoading={wiping}
+        onConfirm={handleExecuteWipe}
+        onCancel={() => setConfirmWipeVisible(false)}
+      />
     </View>
   );
 };
