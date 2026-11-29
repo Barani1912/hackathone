@@ -18,10 +18,19 @@ class CorrectionRequest(BaseModel):
     session_id: Optional[str] = None
     target_language: str = "ta"
     regenerate_audio: bool = True
+    strict_live: bool = False
+
+
+class PredefinedTurnRequest(BaseModel):
+    session_id: Optional[str] = None
+    question_id: str
+    english_text: str
+    tamil_text: str
+    audio_url: Optional[str] = ""
 
 async def _extract_payload_and_audio(request: Request, fallback_audio: Optional[UploadFile] = None):
     """
-    Extracts session_id, audio bytes, and mime type from either:
+    Extracts session_id, audio bytes, mime type, and strict_live flag from either:
     1. JSON body with base64 audio_data / audio_base64
     2. Multipart form data with audio_file
     """
@@ -40,13 +49,19 @@ async def _extract_payload_and_audio(request: Request, fallback_audio: Optional[
         session_id = body.get("session_id")
         eval_mode = body.get("evaluation_mode", "two_stage")
         mime = body.get("mime_type", "audio/wav")
-        return audio_bytes, session_id, eval_mode, mime
+        demo_scenario = body.get("demo_scenario")
+        spoken_text = (body.get("spoken_text") or "").strip() or None
+        strict_live = bool(body.get("strict_live", False))
+        return audio_bytes, session_id, eval_mode, mime, demo_scenario, spoken_text, strict_live
 
     # Multipart or form-data
     form = await request.form()
     session_id = form.get("session_id")
     eval_mode = form.get("evaluation_mode", "two_stage")
     mime = "audio/wav"
+    demo_scenario = form.get("demo_scenario")
+    spoken_text = (form.get("spoken_text") or "").strip() or None if isinstance(form.get("spoken_text"), str) else None
+    strict_live = str(form.get("strict_live", "")).lower() in ("1", "true", "yes")
 
     audio_bytes = b""
     uploaded = form.get("audio_file") or fallback_audio
@@ -54,7 +69,13 @@ async def _extract_payload_and_audio(request: Request, fallback_audio: Optional[
         audio_bytes = await uploaded.read()
         mime = getattr(uploaded, "content_type", "audio/wav")
     
-    return audio_bytes, session_id, eval_mode, mime
+    return audio_bytes, session_id, eval_mode, mime, demo_scenario, spoken_text, strict_live
+
+
+def _audio_ext(mime: str) -> str:
+    clean = (mime or "audio/wav").split(";")[0].strip()
+    ext = clean.split("/")[-1].strip().lower() if "/" in clean else "wav"
+    return ext if ext in ("wav", "mp3", "m4a", "mp4", "webm", "ogg", "aac", "flac") else "wav"
 
 @router.post("/patient/speech")
 async def patient_speech_intake(
@@ -71,36 +92,57 @@ async def patient_speech_intake(
     3. VerificationEngine checks negation, numbers, sides, symptoms.
     4. Records turn in ephemeral session store.
     """
-    audio_bytes, req_session_id, eval_mode, mime = await _extract_payload_and_audio(request, audio_file)
+    audio_bytes, req_session_id, eval_mode, mime, demo_scenario, spoken_text, strict_live = await _extract_payload_and_audio(request, audio_file)
     active_session_id = session_store.get_or_create_session(req_session_id or session_id)
     turn_id = f"turn_{uuid.uuid4().hex[:10]}"
+    ext = _audio_ext(mime)
 
-    if eval_mode == "two_stage":
-        stt_res = await sarvam_client.speech_to_text(
-            audio_bytes,
-            filename=f"patient.{mime.split('/')[-1]}",
-            mode="transcribe",
-            language_code="ta-IN"
-        )
-        tamil_transcript = stt_res["transcript"]
-        
-        trans_res = await sarvam_client.translate_text(
-            tamil_transcript,
-            source_lang="ta-IN",
-            target_lang="en-IN"
-        )
-        english_text = trans_res["translated_text"]
-        trans_cost = trans_res.get("cost_inr", 0.0)
-    else:
-        stt_res = await sarvam_client.speech_to_text(
-            audio_bytes,
-            filename=f"patient.{mime.split('/')[-1]}",
-            mode="translate",
-            language_code="ta-IN"
-        )
-        english_text = stt_res["transcript"]
-        tamil_transcript = "[Direct Speech Translation Mode - No Source Transcript]"
-        trans_cost = 0.0
+    try:
+        if spoken_text:
+            stt_res = {"transcript": spoken_text, "cost_inr": 0.0, "mock": sarvam_client.is_mock}
+            tamil_transcript = spoken_text
+            trans_res = await sarvam_client.translate_text(
+                tamil_transcript,
+                source_lang="ta-IN",
+                target_lang="en-IN",
+                demo_scenario=demo_scenario,
+                strict_live=strict_live,
+            )
+            english_text = trans_res["translated_text"]
+            trans_cost = trans_res.get("cost_inr", 0.0)
+        elif eval_mode == "two_stage":
+            stt_res = await sarvam_client.speech_to_text(
+                audio_bytes,
+                filename=f"patient.{ext}",
+                mode="transcribe",
+                language_code="ta-IN",
+                demo_scenario=demo_scenario,
+                strict_live=strict_live,
+            )
+            tamil_transcript = stt_res["transcript"]
+            
+            trans_res = await sarvam_client.translate_text(
+                tamil_transcript,
+                source_lang="ta-IN",
+                target_lang="en-IN",
+                demo_scenario=demo_scenario,
+                strict_live=strict_live,
+            )
+            english_text = trans_res["translated_text"]
+            trans_cost = trans_res.get("cost_inr", 0.0)
+        else:
+            stt_res = await sarvam_client.speech_to_text(
+                audio_bytes,
+                filename=f"patient.{ext}",
+                mode="translate",
+                language_code="ta-IN",
+                strict_live=strict_live,
+            )
+            english_text = stt_res["transcript"]
+            tamil_transcript = "[Direct Speech Translation Mode - No Source Transcript]"
+            trans_cost = 0.0
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
     verification_res = verifier.verify_turn(
         source_text=tamil_transcript,
@@ -129,6 +171,7 @@ async def patient_speech_intake(
         "tamil_transcript": tamil_transcript,
         "original_tamil": tamil_transcript,
         "english_text": english_text,
+        "demo_mode": bool(stt_res.get("mock") or sarvam_client.is_mock),
         "verification_status": verification_res.get("status", "VERIFIED"),
         "flags": verification_res.get("flags", []),
         "verification": verification_res,
@@ -153,34 +196,47 @@ async def doctor_speech_intake(
     3. Round-trip back-translation verifies meaning.
     4. Bulbul v4 Flash synthesizes Tamil speech.
     """
-    audio_bytes, req_session_id, _, mime = await _extract_payload_and_audio(request, audio_file)
+    audio_bytes, req_session_id, _, mime, demo_scenario, spoken_text, strict_live = await _extract_payload_and_audio(request, audio_file)
     active_session_id = session_store.get_or_create_session(req_session_id or session_id)
     turn_id = f"turn_{uuid.uuid4().hex[:10]}"
+    ext = _audio_ext(mime)
 
-    # 1. Transcribe Doctor's English speech
-    stt_res = await sarvam_client.speech_to_text(
-        audio_bytes,
-        filename=f"doctor.{mime.split('/')[-1]}",
-        mode="transcribe",
-        language_code="en-IN"
-    )
-    english_transcript = stt_res["transcript"]
+    try:
+        # 1. Transcribe Doctor's English speech (or accept explicit spoken_text in web fallback)
+        if spoken_text:
+            stt_res = {"transcript": spoken_text, "cost_inr": 0.0, "mock": sarvam_client.is_mock}
+            english_transcript = spoken_text
+        else:
+            stt_res = await sarvam_client.speech_to_text(
+                audio_bytes,
+                filename=f"doctor.{ext}",
+                mode="transcribe",
+                language_code="en-IN",
+                demo_scenario=demo_scenario,
+                strict_live=strict_live,
+            )
+            english_transcript = stt_res["transcript"]
 
-    # 2. Translate English to Tamil
-    trans_res = await sarvam_client.translate_text(
-        english_transcript,
-        source_lang="en-IN",
-        target_lang="ta-IN"
-    )
-    tamil_text = trans_res["translated_text"]
+        # 2. Translate English to Tamil
+        trans_res = await sarvam_client.translate_text(
+            english_transcript,
+            source_lang="en-IN",
+            target_lang="ta-IN",
+            demo_scenario=demo_scenario,
+            strict_live=strict_live,
+        )
+        tamil_text = trans_res["translated_text"]
 
-    # 3. Back-translation verification check
-    back_trans = await sarvam_client.translate_text(
-        tamil_text,
-        source_lang="ta-IN",
-        target_lang="en-IN"
-    )
-    back_english = back_trans["translated_text"]
+        # 3. Back-translation verification check
+        back_trans = await sarvam_client.translate_text(
+            tamil_text,
+            source_lang="ta-IN",
+            target_lang="en-IN",
+            strict_live=strict_live,
+        )
+        back_english = back_trans["translated_text"]
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
     
     verification_res = verifier.verify_turn(
         source_text=english_transcript,
@@ -224,6 +280,8 @@ async def doctor_speech_intake(
         "back_translation": back_english,
         "audio_url": tts_res.get("audio_url", ""),
         "tts_audio_b64": tts_res.get("audio_base64", ""),
+        "audio_mime": tts_res.get("audio_mime", "audio/wav"),
+        "demo_mode": bool(stt_res.get("mock") or sarvam_client.is_mock),
         "verification_status": verification_res.get("status", "VERIFIED"),
         "flags": verification_res.get("flags", []),
         "verification": verification_res,
@@ -250,70 +308,79 @@ async def correct_turn(payload: CorrectionRequest):
     tts_audio_b64 = ""
     cost = 0.0
 
-    if speaker == "doctor":
-        # Doctor edited English text -> translate to Tamil, verify, and synthesize Tamil audio
-        trans_res = await sarvam_client.translate_text(
-            payload.corrected_text,
-            source_lang="en-IN",
-            target_lang="ta-IN"
-        )
-        translated_text = trans_res["translated_text"]
-        cost += trans_res.get("cost_inr", 0.0)
+    try:
+        if speaker == "doctor":
+            # Doctor edited English text -> translate to Tamil, verify, and synthesize Tamil audio
+            trans_res = await sarvam_client.translate_text(
+                payload.corrected_text,
+                source_lang="en-IN",
+                target_lang="ta-IN",
+                strict_live=payload.strict_live,
+            )
+            translated_text = trans_res["translated_text"]
+            cost += trans_res.get("cost_inr", 0.0)
 
-        back_trans = await sarvam_client.translate_text(
-            translated_text,
-            source_lang="ta-IN",
-            target_lang="en-IN"
-        )
-        cost += back_trans.get("cost_inr", 0.0)
+            back_trans = await sarvam_client.translate_text(
+                translated_text,
+                source_lang="ta-IN",
+                target_lang="en-IN",
+                strict_live=payload.strict_live,
+            )
+            cost += back_trans.get("cost_inr", 0.0)
 
-        verification_res = verifier.verify_turn(
-            source_text=payload.corrected_text,
-            target_text=back_trans["translated_text"],
-            source_lang="en",
-            target_lang="en"
-        )
+            verification_res = verifier.verify_turn(
+                source_text=payload.corrected_text,
+                target_text=back_trans["translated_text"],
+                source_lang="en",
+                target_lang="en"
+            )
 
-        if payload.regenerate_audio:
-            tts_res = await sarvam_client.text_to_speech(translated_text, target_lang="ta-IN")
-            new_audio_url = tts_res.get("audio_url", new_audio_url)
-            tts_audio_b64 = tts_res.get("audio_base64", "")
-            cost += tts_res.get("cost_inr", 0.0)
+            audio_mime = "audio/wav"
+            if payload.regenerate_audio:
+                tts_res = await sarvam_client.text_to_speech(translated_text, target_lang="ta-IN")
+                new_audio_url = tts_res.get("audio_url", new_audio_url)
+                tts_audio_b64 = tts_res.get("audio_base64", "")
+                audio_mime = tts_res.get("audio_mime", "audio/wav")
+                cost += tts_res.get("cost_inr", 0.0)
 
-        updates = {
-            "english_transcript": payload.corrected_text,
-            "tamil_text": translated_text,
-            "back_translation": back_trans["translated_text"],
-            "verification": verification_res,
-            "corrected_text": payload.corrected_text,
-            "audio_url": new_audio_url,
-            "tts_audio_b64": tts_audio_b64,
-            "is_manually_corrected": True
-        }
-    else:
-        # Patient edited Tamil text -> translate to English and verify
-        trans_res = await sarvam_client.translate_text(
-            payload.corrected_text,
-            source_lang="ta-IN",
-            target_lang="en-IN"
-        )
-        translated_text = trans_res["translated_text"]
-        cost += trans_res.get("cost_inr", 0.0)
+            updates = {
+                "english_transcript": payload.corrected_text,
+                "tamil_text": translated_text,
+                "back_translation": back_trans["translated_text"],
+                "verification": verification_res,
+                "corrected_text": payload.corrected_text,
+                "audio_url": new_audio_url,
+                "tts_audio_b64": tts_audio_b64,
+                "is_manually_corrected": True
+            }
+        else:
+            # Patient edited Tamil text -> translate to English and verify
+            audio_mime = "audio/wav"
+            trans_res = await sarvam_client.translate_text(
+                payload.corrected_text,
+                source_lang="ta-IN",
+                target_lang="en-IN",
+                strict_live=payload.strict_live,
+            )
+            translated_text = trans_res["translated_text"]
+            cost += trans_res.get("cost_inr", 0.0)
 
-        verification_res = verifier.verify_turn(
-            source_text=payload.corrected_text,
-            target_text=translated_text,
-            source_lang="ta",
-            target_lang="en"
-        )
+            verification_res = verifier.verify_turn(
+                source_text=payload.corrected_text,
+                target_text=translated_text,
+                source_lang="ta",
+                target_lang="en"
+            )
 
-        updates = {
-            "tamil_transcript": payload.corrected_text,
-            "english_text": translated_text,
-            "verification": verification_res,
-            "corrected_text": payload.corrected_text,
-            "is_manually_corrected": True
-        }
+            updates = {
+                "tamil_transcript": payload.corrected_text,
+                "english_text": translated_text,
+                "verification": verification_res,
+                "corrected_text": payload.corrected_text,
+                "is_manually_corrected": True
+            }
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
     if turn:
         session_store.update_turn(payload.turn_id, updates)
@@ -327,6 +394,7 @@ async def correct_turn(payload: CorrectionRequest):
         "flags": verification_res.get("flags", []),
         "audio_url": new_audio_url,
         "tts_audio_b64": tts_audio_b64,
+        "audio_mime": audio_mime,
         "regeneration_cost_inr": round(cost, 4),
         "cost_inr": round(cost, 4)
     }
@@ -366,6 +434,7 @@ async def tts_predefined_question(request: Request):
         "tamil_native_text": match.get("tamil_native_text", []),
         "spoken_text": spoken_text,
         "audio_b64": tts_res.get("audio_base64", ""),
+        "audio_mime": tts_res.get("audio_mime", "audio/wav"),
         "audio_url": tts_res.get("audio_url", "")
     }
 
@@ -381,7 +450,40 @@ async def tts_speak_text(request: Request):
     tts_res = await sarvam_client.text_to_speech(text, target_lang=target_lang)
     return {
         "audio_b64": tts_res.get("audio_base64", ""),
+        "audio_mime": tts_res.get("audio_mime", "audio/wav"),
         "cost_inr": tts_res.get("cost_inr", 0.0),
+    }
+
+@router.get("/system/status")
+async def get_system_status():
+    """Reports whether a live Sarvam API key is configured & valid or running in zero-key Demo Mode."""
+    is_live = await sarvam_client.validate_key_once() if (settings.has_live_sarvam_key and not sarvam_client.is_mock) else False
+    return {
+        "api_key_configured": is_live,
+        "mode": "live" if is_live else "demo",
+        "key_name": "SARVAM_API_KEY",
+        "notice": (
+            "Connected to Live Sarvam AI Speech & Translation Engine"
+            if is_live
+            else "SARVAM_API_KEY not set — Running in Interactive Clinical Demo Mode with offline Tamil audio & deterministic safety verification."
+        ),
+        "dpdp_compliant": True,
+        "offline_questions_count": 22,
+    }
+
+@router.get("/demo/conversation")
+async def get_demo_conversation():
+    """Retrieve the fixed end-to-end clinical demo conversation with pre-recorded Sarvam audio & summary."""
+    if not settings.DEMO_CONVERSATION_PATH.exists():
+        raise HTTPException(status_code=404, detail="Demo conversation fixture not found.")
+    with open(settings.DEMO_CONVERSATION_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return {
+        "title": data.get("title", "Clinical Consultation Demo"),
+        "description": data.get("description", ""),
+        "total_turns": len(data.get("turns", [])),
+        "turns": data.get("turns", []),
+        "clinical_summary": data.get("clinical_summary", {}),
     }
 
 @router.get("/scenarios/benchmark")
@@ -425,6 +527,45 @@ async def start_session(request: Request, patient_label: Optional[str] = Form(No
         "message": f"Consultation session active for {label}. Local storage ready."
     }
 
+@router.post("/session/predefined-turn")
+async def record_predefined_turn(payload: PredefinedTurnRequest):
+    """Logs an offline Predefined Triage Question asked by the clinician into the active consultation turn history."""
+    active_session_id = session_store.get_or_create_session(payload.session_id)
+    turn_id = f"turn_{uuid.uuid4().hex[:10]}"
+    verification_res = {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {"source": {}, "target": {}},
+    }
+    turn_data = {
+        "turn_id": turn_id,
+        "speaker": "doctor",
+        "question_id": payload.question_id,
+        "english_transcript": payload.english_text.strip(),
+        "tamil_text": payload.tamil_text.strip(),
+        "back_translation": payload.english_text.strip(),
+        "audio_url": payload.audio_url or "",
+        "tts_audio_b64": "",
+        "verification": verification_res,
+        "is_manually_corrected": False,
+        "is_predefined": True,
+        "cost_inr": 0.0,
+    }
+    session_store.record_turn(active_session_id, turn_data)
+    return {
+        "turn_id": turn_id,
+        "session_id": active_session_id,
+        "speaker": "doctor",
+        "original_english": payload.english_text.strip(),
+        "tamil_text": payload.tamil_text.strip(),
+        "audio_url": payload.audio_url or "",
+        "verification_status": "VERIFIED",
+        "flags": [],
+        "cost_inr": 0.0,
+    }
+
+
 @router.get("/session/turns")
 async def get_session_turns(session_id: str):
     """Retrieves all conversation turns logged so far in this patient's session."""
@@ -457,7 +598,8 @@ async def get_session_summary(request: Request, session_id: Optional[str] = Form
     if not sid:
         raise HTTPException(status_code=400, detail="session_id is required")
 
-    if sid not in session_store.sessions and fallback_turns:
+    existing_turns = session_store.get_turns(sid) if sid in session_store.sessions else []
+    if fallback_turns and (sid not in session_store.sessions or len(existing_turns) == 0):
         session_store.get_or_create_session(sid)
         for ft in fallback_turns:
             sp = ft.get("speaker", "patient")
@@ -473,6 +615,7 @@ async def get_session_summary(request: Request, session_id: Optional[str] = Form
                 "turn_id": ft.get("turn_id") or f"turn_{uuid.uuid4().hex[:8]}",
                 "speaker": sp,
                 "verification": v_res,
+                "is_manually_corrected": bool(ft.get("is_manually_corrected", False)),
                 "cost_inr": float(ft.get("cost_inr", 0.0) or 0.0),
             }
             if sp == "patient":

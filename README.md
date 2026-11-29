@@ -1,103 +1,39 @@
-# Doctor–Patient Voice Communication App (Tamil ↔ English)
+# Nalampesu — Clinical Voice Communication App (Tamil ↔ English)
 
-> **India Runs on Voice Hackathon** (Scaler × Wispr Flow)  
-> Real-time, safety-verified voice consultation app bridging English-speaking healthcare providers and Tamil-speaking patients with zero data retention (100% DPDP Act 2023 compliant).
-
----
-
-## 🌟 Key Features
-
-1. **Dual-Microphone Turn-Taking:**
-   - **Doctor:** Speaks in English → Translated into natural spoken Tamil with instant audio playback.
-   - **Patient:** Speaks in Tamil → Translated into clinical English text with confidence score.
-2. **Deterministic Clinical Verification Layer:**
-   - Catches catastrophic translation shifts before they reach the physician:
-     - Negation inversion (*"no fever"* → *"fever"*)
-     - Number/dosage mismatch (*"3 tablets"* → *"2 tablets"*)
-     - Body side swaps (*"left leg"* → *"right leg"*)
-3. **Zero-Cost Offline Predefined Intake Questions:**
-   - 22 medically vetted intake questions.
-   - Pre-generated colloquial spoken Tamil audio files bundled offline in the app (₹0.00 API cost during consultations).
-   - Multi-variation dialect support (featuring colloquial spoken Tamil phrasings).
-4. **Privacy & DPDP Act 2023 Compliance (Zero-DB):**
-   - RAM-only ephemeral consultation sessions.
-   - All patient speech and medical data auto-wipes immediately upon consultation end.
-   - Strict budget kill-switch protecting API quota.
+> **India Runs on Voice Hackathon — Round 2 Submission**  
+> Real-time, safety-verified voice consultation aid bridging English-speaking medical professionals (doctors, nurses, clinical staff) and Tamil-speaking patients, with deterministic clinical entity checks and zero-retention RAM-only privacy.
 
 ---
 
-## 🏗 System Architecture
+## 🐳 1-Command Docker Quick Start (No `.env` or API Keys Needed)
 
-```
-├── backend/                      # Python FastAPI API Gateway & Safety Engine
-│   ├── app/
-│   │   ├── api/v1/endpoints.py   # REST API routes (session, speech, verification, summary)
-│   │   ├── core/config.py        # Settings & environment variables
-│   │   ├── services/
-│   │   │   ├── sarvam.py         # Sarvam AI Client (Saaras v4, Mayura v1, Bulbul v3/v4)
-│   │   │   ├── verifier.py       # Deterministic Clinical Verification Engine
-│   │   │   ├── budget.py         # BudgetGuard (hard-cap ceiling & spend tracker)
-│   │   │   └── session.py        # Ephemeral in-memory session store
-│   │   └── static/index.html     # Web dashboard / browser demo
-│   ├── data/                     # Medical dictionaries, scenario bank, questions JSON
-│   ├── scripts/                  # Pre-generation & benchmark utilities
-│   ├── tests/                    # 11 unit & integration tests (pytest)
-│   └── requirements.txt
-│
-├── frontend/                     # React Native Expo Mobile App (TypeScript)
-│   ├── src/
-│   │   ├── screens/              # QueueScreen, ConsultationScreen, SummaryScreen
-│   │   ├── components/           # MicButton, TurnCard, PredefinedDrawer
-│   │   ├── constants/            # Colors, questions, audio asset mappings
-│   │   └── services/             # Audio recording (expo-av) & REST client
-│   └── assets/audio/             # Pre-rendered offline Tamil audio (predefined & char_zarina)
-│
-└── render.yaml                   # Cloud deployment blueprint (Render.com)
+```bash
+docker compose up --build
 ```
 
----
+Then open **`http://localhost:3000`** in your browser.
 
-## 🚀 Quick Start
-
-### 1. Backend Setup
-```powershell
-cd backend
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-- API Docs: `http://localhost:8000/docs`
-- Health check: `http://localhost:8000/health`
-- Run Tests: `pytest tests/ -v`
-
-### 2. Frontend Setup (Expo Go)
-```powershell
-cd frontend
-npm install
-npx expo start
-```
-- Scan the displayed QR code with the **Expo Go** app on your physical Android/iOS phone.
+- **Zero Secrets Required:** Starts immediately without any `.env` file or API keys. Turn on the **Demo Conversation** toggle in the top bar (next to the `?` info tooltip) to watch an automated two-way consultation with deterministic clinical safety flags, or tap **Ask Predefined Questions** to play 22 starter OPD questions (up to 3 natural Tamil variations each in Zarina's voice) offline and log them into the live feed. Tapping **Patient Speaking**, **Doctor Speaking**, or **Edit Turn** without an API key shows an auto-closing **`API key not set`** toast prompting the Demo Conversation preview.
+- **Viewport Switcher & Voice Visualizer:** Defaults to a crisp mobile app frame on desktop with an external `Mobile | Tablet | Desktop` switcher and an audio-synced voice visualizer pill during speech turns.
+- **Optional Live AI Mode:** Copy `.env.example` to `.env` and add `SARVAM_API_KEY` to enable live microphone speech-to-text, English↔Tamil translation, inline turn editing/re-translation, and Bulbul Tamil synthesis via Sarvam AI.
 
 ---
 
-## ☁️ Deployment
+## 🌟 Core Features
 
-- **Backend (Render.com):**
-  - Create a Web Service connected to this repository.
-  - Set **Root Directory** to `backend`.
-  - Build Command: `pip install -r requirements.txt`
-  - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-  - Add Environment Variable: `SARVAM_API_KEY=<your-key>`
-- **Frontend Configuration:**
-  - In `frontend/.env`, set:
-    ```env
-    EXPO_PUBLIC_API_URL=https://your-backend.onrender.com/api/v1
-    ```
-
----
-
-## 🛡️ Hackathon Evaluation Moats
-- **Clinical Safety First:** Real-time flagging of false translations.
-- **Offline Asset Cost Optimization:** 47 colloquial voice variations pre-synthesized.
-- **DPDP Act Aligned:** Ephemeral in-memory state; zero cloud database storage of clinical interactions.
+1. **Two-Way Clinical Voice Bridge:**
+   - **Patient Speaking (`Tamil → English`):** Transcribes Tamil speech, translates to clinical English, and verifies medical entities.
+   - **Doctor Speaking (`English → Tamil`):** Translates English instructions to colloquial Tamil, checks round-trip back-translation parity, and plays Tamil audio aloud (`Replay Tamil`).
+2. **Deterministic Clinical Verification Engine:**
+   - Rule-based safety guard (zero LLM hallucinations) catching translation errors before they cause harm:
+     - **Negation shifts** (*"no fever"* vs *"fever"*)
+     - **Dosage/number mismatches** (*"2 tablets"* vs *"3 tablets"*)
+     - **Body-side swaps** (*"left leg"* vs *"right leg"*)
+     - **Symptom / Allergy omissions**
+   - Supports inline **`Edit Turn`** correction with instant re-translation and Tamil audio regeneration.
+3. **Offline Predefined Intake Questions:**
+   - 22 starter OPD intake questions organized into 6 clinical categories (`General`, `Vital Signs`, `Symptom Detail`, `Neuro`, `Medical History`, `Red Flags & Safety`) — easily expandable for additional specialties.
+   - Pre-synthesized colloquial Tamil audio by Zarina (up to 3 natural conversational variations per question) playing instantaneously offline and logging each asked question into the live conversation feed.
+4. **AI Clinical Summary & Privacy-by-Design Auto-Wipe:**
+   - Generates structured handover notes (*Chief Complaint*, *Key Takeaways*, *Symptoms*, *Denied Symptoms*, *Doctor Plan*, *Items to Confirm*).
+   - Collects zero personal identifiers (no name, phone, or ID) and stores nothing in any database — all audio and text reside strictly in volatile RAM (15-min TTL) and wipe permanently on **"New"** / **"Done & Clear Session"** (aligned with DPDP & GDPR Art. 5 data minimization).

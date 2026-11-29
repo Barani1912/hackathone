@@ -1,0 +1,407 @@
+{
+  "title": "Left Knee Injury & Penicillin Allergy Consultation Demo",
+  "description": "Fixed 8-turn doctor-patient consultation with offline studio-synthesized Sarvam speech, Predefined Triage Question usage, deterministic safety verification, and structured Sarvam 105B clinical summary.",
+  "turns": [
+    {
+      "turn_id": "demo_t1",
+      "step": 1,
+      "mode": "mic",
+      "speaker": "doctor",
+      "source_lang": "en",
+      "target_lang": "ta",
+      "source_text": "Hello, please have a seat. Just tell me, what problem are you having today?",
+      "target_text": "வணக்கம், உட்காருங்க. உங்களுக்கு இன்னைக்கு என்ன பிரச்சினைன்னு சொல்லுங்க?",
+      "source_audio_url": "/assets/audio/demo_conv/t1_doc_en.mp3",
+      "target_audio_url": "/assets/audio/demo_conv/t1_doc_ta.mp3",
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          },
+          "target": {
+            "numbers": [],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t2",
+      "step": 2,
+      "mode": "mic",
+      "speaker": "patient",
+      "source_lang": "ta",
+      "target_lang": "en",
+      "source_text": "டாக்டர், மூன்று நாளா எனக்கு இடது முழங்கால்ல ரொம்ப வலி இருக்கு, லேசான வீக்கமும் இருக்கு. மாடிப்படி ஏறும்போது வழுக்கி விழுந்துட்டேன்.",
+      "target_text": "Doctor, I have had severe pain in my left knee for three days with mild swelling. I slipped and fell while climbing the stairs.",
+      "source_audio_url": "/assets/audio/demo_conv/t2_pat_ta.mp3",
+      "target_audio_url": null,
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [
+              3
+            ],
+            "negation": false,
+            "body_sides": [
+              "left"
+            ],
+            "symptoms": [
+              "fall_injury"
+            ],
+            "allergies": []
+          },
+          "target": {
+            "numbers": [
+              3
+            ],
+            "negation": false,
+            "body_sides": [
+              "left"
+            ],
+            "symptoms": [
+              "fall_injury",
+              "knee_pain"
+            ],
+            "allergies": []
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t3",
+      "step": 3,
+      "mode": "mic",
+      "speaker": "doctor",
+      "source_lang": "en",
+      "target_lang": "ta",
+      "source_text": "Did you take any tablets for the pain, and can you walk properly?",
+      "target_text": "வலிக்கு ஏதாச்சும் மாத்திரை சாப்பிட்டீங்களா? சரியா நடக்க முடியுதா?",
+      "source_audio_url": "/assets/audio/demo_conv/t3_doc_en.mp3",
+      "target_audio_url": "/assets/audio/demo_conv/t3_doc_ta.mp3",
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          },
+          "target": {
+            "numbers": [],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t4",
+      "step": 4,
+      "mode": "mic",
+      "speaker": "patient",
+      "source_lang": "ta",
+      "target_lang": "en",
+      "source_text": "நேத்து ராத்திரி ரெண்டு வலி மாத்திரை சாப்பிட்டேன், ஆனா இன்னும் முழங்கால் வலி இருக்கு.",
+      "target_text": "I took 1 pain tablet last night, and I still have knee pain.",
+      "source_audio_url": "/assets/audio/demo_conv/t4_pat_ta.mp3",
+      "target_audio_url": null,
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "FLAGGED",
+      "flags": [
+        {
+          "field": "QUANTITY",
+          "severity": "HIGH",
+          "message": "Number or timing check: Tamil mentioned 2, English translated as 1. Please confirm with the patient."
+        }
+      ],
+      "verification": {
+        "status": "FLAGGED",
+        "severity": "HIGH",
+        "flags": [
+          {
+            "field": "QUANTITY",
+            "severity": "HIGH",
+            "message": "Number or timing check: Tamil mentioned 2, English translated as 1. Please confirm with the patient."
+          }
+        ],
+        "extracted_entities": {
+          "source": {
+            "numbers": [
+              2
+            ],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [
+              "knee_pain"
+            ],
+            "allergies": []
+          },
+          "target": {
+            "numbers": [
+              1
+            ],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [
+              "knee_pain"
+            ],
+            "allergies": []
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t5",
+      "step": 5,
+      "mode": "predefined",
+      "speaker": "doctor",
+      "source_lang": "en",
+      "target_lang": "ta",
+      "source_text": "Do you have any allergies to medicines or food?",
+      "target_text": "எந்த மருந்தாச்சும் ஒத்துக்காம போயிருக்கா?",
+      "source_audio_url": null,
+      "target_audio_url": "/assets/audio/char_zarina/q08_allergies_v2.mp3",
+      "question_id": "Q08",
+      "question_category": "safety",
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          },
+          "target": {
+            "numbers": [],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t6",
+      "step": 6,
+      "mode": "mic",
+      "speaker": "patient",
+      "source_lang": "ta",
+      "target_lang": "en",
+      "source_text": "ஆமா டாக்டர், எனக்கு பென்சிலின் மாத்திரை அலர்ஜி இருக்கு. ஆனா காய்ச்சல் இல்ல, தலைசுற்றலும் இல்ல.",
+      "target_text": "Yes Doctor, I have an allergy to penicillin medicine. No fever, and no dizziness.",
+      "source_audio_url": "/assets/audio/demo_conv/t6_pat_ta.mp3",
+      "target_audio_url": null,
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [],
+            "negation": true,
+            "body_sides": [],
+            "symptoms": [
+              "dizziness",
+              "fever"
+            ],
+            "allergies": [
+              "penicillin"
+            ]
+          },
+          "target": {
+            "numbers": [],
+            "negation": true,
+            "body_sides": [],
+            "symptoms": [
+              "dizziness",
+              "fever"
+            ],
+            "allergies": [
+              "penicillin"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t7",
+      "step": 7,
+      "mode": "mic",
+      "speaker": "doctor",
+      "source_lang": "en",
+      "target_lang": "ta",
+      "source_text": "We will take a left knee X-ray today and prescribe safe medicine without penicillin. Please rest for three days. Do you have any questions?",
+      "target_text": "இன்னைக்கு இடது முழங்கால் வலிக்கு எக்ஸ்-ரே எடுத்துட்டு, பென்சிலின் இல்லாமல் பாதுகாப்பான மருந்து தரேன். மூன்று நாள் ஓய்வு எடுங்க. ஏதாச்சும் சந்தேகம் இருக்கா?",
+      "source_audio_url": "/assets/audio/demo_conv/t7_doc_en.mp3",
+      "target_audio_url": "/assets/audio/demo_conv/t7_doc_ta.mp3",
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [
+              3
+            ],
+            "negation": true,
+            "body_sides": [
+              "left"
+            ],
+            "symptoms": [
+              "knee_pain"
+            ],
+            "allergies": [
+              "penicillin"
+            ]
+          },
+          "target": {
+            "numbers": [
+              3
+            ],
+            "negation": true,
+            "body_sides": [
+              "left"
+            ],
+            "symptoms": [
+              "knee_pain"
+            ],
+            "allergies": [
+              "penicillin"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "turn_id": "demo_t8",
+      "step": 8,
+      "mode": "mic",
+      "speaker": "patient",
+      "source_lang": "ta",
+      "target_lang": "en",
+      "source_text": "சரிங்க டாக்டர், நல்லா புரிஞ்சுது. நான் எக்ஸ்-ரே எடுத்துட்டு மூன்று நாள் ஓய்வு எடுக்கிறேன், நன்றி.",
+      "target_text": "Okay Doctor, understood clearly. I will take the X-ray and rest for three days, thank you.",
+      "source_audio_url": "/assets/audio/demo_conv/t8_pat_ta.mp3",
+      "target_audio_url": null,
+      "question_id": null,
+      "question_category": null,
+      "verification_status": "PASS",
+      "flags": [],
+      "verification": {
+        "status": "PASS",
+        "severity": "NONE",
+        "flags": [],
+        "extracted_entities": {
+          "source": {
+            "numbers": [
+              3
+            ],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          },
+          "target": {
+            "numbers": [
+              3
+            ],
+            "negation": false,
+            "body_sides": [],
+            "symptoms": [],
+            "allergies": []
+          }
+        }
+      }
+    }
+  ],
+  "clinical_summary": {
+    "chief_complaint": "Acute left knee pain and mild swelling for 3 days following a fall on stairs",
+    "key_points": [
+      "Slipped and fell while climbing stairs 3 days ago; reports persistent left knee pain and mild swelling.",
+      "Took pain tablets last night without complete relief (needs dosage confirmation: 2 vs 1 tablet).",
+      "Confirmed known allergy to Penicillin medicines.",
+      "Understood plan for X-ray today and 3 days of rest."
+    ],
+    "reported_symptoms": [
+      "Left Knee Pain",
+      "Mild Swelling",
+      "Fall Injury"
+    ],
+    "affected_body_sides": [
+      "Left Knee"
+    ],
+    "identified_numbers_or_durations": [
+      3,
+      2,
+      1
+    ],
+    "pertinent_negatives": [
+      "No fever",
+      "No dizziness"
+    ],
+    "known_allergies": [
+      "Penicillin (Confirmed)"
+    ],
+    "doctor_plan": [
+      "Order left knee X-ray today",
+      "Prescribe safe penicillin-free pain relief",
+      "Advise 3 days of rest"
+    ],
+    "flagged_verification_alerts": [
+      {
+        "turn_id": "demo_t4",
+        "speaker": "Patient",
+        "field": "QUANTITY",
+        "warning": "Number or timing check: Tamil mentioned 2, English translated as 1. Please confirm with the patient."
+      }
+    ]
+  }
+}

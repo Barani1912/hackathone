@@ -1,0 +1,14 @@
+services:
+  nalampesu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - BUDGET_HARD_CAP_INR=${BUDGET_HARD_CAP_INR:-400.0}
+      - MAX_RECORDING_DURATION_SEC=${MAX_RECORDING_DURATION_SEC:-15}
+      - SESSION_TTL_MINUTES=${SESSION_TTL_MINUTES:-15}
+    restart: unless-stopped

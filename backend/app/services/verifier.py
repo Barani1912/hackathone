@@ -69,6 +69,13 @@ class VerificationEngine:
         """Extract directional body side qualifiers (left, right, bilateral)."""
         found_sides = set()
         lower = text.lower()
+        if not is_tamil:
+            # Ignore idiomatic English phrases where 'right' / 'left' are not anatomical laterality
+            lower = re.sub(
+                r"\b(right\s+now|right\s+away|right\s+after|right\s+before|all\s+right|that'?s\s+right|quite\s+right)\b",
+                " ",
+                lower,
+            )
         for side_key, variants in self.body_sides.items():
             check_list = variants["tamil"] if is_tamil else variants["english"]
             for term in check_list:
@@ -86,9 +93,10 @@ class VerificationEngine:
         lower = text.lower()
         for sym_key, variants in self.symptoms.items():
             check_list = variants["tamil"] if is_tamil else variants["english"]
+            tamil_haystack = text.replace("முழங்கால்", " ") if (is_tamil and sym_key == "leg_pain") else text
             for term in check_list:
                 if is_tamil:
-                    if term in text:
+                    if term in tamil_haystack:
                         found.add(sym_key)
                 else:
                     if re.search(rf"\b{re.escape(term)}(?:s|es)?\b", lower):

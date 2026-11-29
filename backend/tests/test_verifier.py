@@ -75,3 +75,25 @@ def test_plural_symptom_no_false_omission_flag():
     res = verifier.verify_turn(src, tgt, source_lang="ta", target_lang="en")
     assert res["status"] == "PASS"
     assert len(res["flags"]) == 0
+
+
+def test_right_now_idiom_and_knee_pain_no_false_flags():
+    """Verify 'right now' isn't flagged as right body side, and முழங்கால் வலி doesn't collide with leg_pain."""
+    res_doc = verifier.verify_turn(
+        "Are you currently taking any medicines?",
+        "Are you taking any tablets or medicine right now?",
+        source_lang="en",
+        target_lang="en",
+    )
+    assert res_doc["status"] == "PASS"
+    assert res_doc["flags"] == []
+
+    res_knee = verifier.verify_turn(
+        "இரண்டு வாரமாக இடது முழங்கால் வலி அதிகமாக இருக்கிறது.",
+        "I have severe left knee pain for two weeks.",
+        source_lang="ta",
+        target_lang="en",
+    )
+    assert res_knee["status"] == "PASS"
+    assert res_knee["flags"] == []
+

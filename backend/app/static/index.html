@@ -1,356 +1,314 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Doctor-Patient Voice App (Tamil ↔ English)</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card-bg: #1e293b;
-      --primary: #3b82f6;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background-color: var(--bg); color: var(--text); padding: 20px; }
-    .container { max-width: 900px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid #334155; margin-bottom: 20px; }
-    h1 { font-size: 1.4rem; color: #60a5fa; }
-    .budget-pill { background: #334155; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: bold; }
-    .budget-green { color: #34d399; }
-    
-    /* Waiting Room / Queue State */
-    .queue-panel { background: #1e293b; border: 2px dashed #475569; border-radius: 16px; padding: 40px 20px; text-align: center; margin-top: 30px; }
-    .queue-badge { display: inline-block; background: #334155; color: #94a3b8; padding: 6px 16px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; margin-bottom: 15px; }
-    .btn-start-session { background: #2563eb; color: white; padding: 16px 32px; border-radius: 12px; font-size: 1.15rem; font-weight: bold; border: none; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4); }
-    .btn-start-session:hover { background: #3b82f6; transform: translateY(-2px); }
-
-    /* Active Consultation Room */
-    .consultation-panel { display: none; }
-    .session-banner { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; }
-    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
-    
-    button { padding: 12px 18px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
-    .btn-patient { background: #059669; color: white; }
-    .btn-patient:hover { background: #10b981; }
-    .btn-doctor { background: #2563eb; color: white; }
-    .btn-doctor:hover { background: #3b82f6; }
-    .btn-predefined { background: #475569; color: white; }
-    .btn-summarize { background: #d97706; color: white; }
-    .btn-summarize:hover { background: #f59e0b; }
-    .btn-purge { background: #dc2626; color: white; }
-
-    .deck { display: flex; flex-direction: column; gap: 15px; margin-bottom: 20px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; border-left: 5px solid var(--primary); }
-    .card-patient { border-left-color: var(--success); }
-    .card-doctor { border-left-color: var(--primary); }
-    .card-flagged { border-left-color: var(--warning); background: #291b15; }
-    
-    .card-header { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.85rem; color: var(--text-muted); }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
-    .badge-pass { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-    .badge-flagged { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-    
-    .text-source { font-size: 1.05rem; margin-bottom: 8px; color: #e2e8f0; font-weight: 500; }
-    .text-target { font-size: 1.15rem; color: #60a5fa; margin-bottom: 12px; font-weight: 600; }
-    .flag-box { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warning); padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; color: #fde68a; margin-top: 10px; }
-    
-    .drawer { display: none; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 15px; margin-bottom: 20px; max-height: 250px; overflow-y: auto; }
-    .q-item { padding: 10px; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; }
-    .q-item:hover { background: #1e293b; }
-
-    /* Summary Modal Card */
-    .summary-card { display: none; background: #1e293b; border: 2px solid #3b82f6; border-radius: 12px; padding: 22px; margin-bottom: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-    .summary-title { font-size: 1.2rem; color: #60a5fa; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-    .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 18px; font-size: 0.9rem; }
-    .summary-item { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; }
-    .summary-item label { color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; font-weight: 700; display: block; margin-bottom: 4px; }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F8FAFC" />
+  <title>Nalampesu · Tamil ↔ English Clinical Voice Bridge</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261129_r4" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Doctor-Patient Voice Communication</h1>
-        <p style="font-size: 0.8rem; color: var(--text-muted);">Tamil ↔ English OPD Queue Workflow with In-App Ephemeral Storage</p>
-      </div>
-      <div id="budget-pill" class="budget-pill">
-        Budget Spent: <span class="budget-green" id="spent-inr">₹0.00</span> / ₹400.00
-      </div>
-    </header>
+  <div class="stage-wrap view-mobile" id="stage-wrap">
+    <!-- External Hackathon Demo & Viewport Toolbar (Lives OUTSIDE mobile app frame) -->
+    <div class="desktop-toolbar" id="desktop-toolbar">
+      <div class="demo-toggle-group">
+        <label class="demo-switch" for="toggle-demo-conv">
+          <span class="demo-switch-text">Demo Conversation</span>
+          <input
+            type="checkbox"
+            id="toggle-demo-conv"
+            class="demo-switch-input"
+            onchange="handleDemoToggleChange(this.checked)"
+          />
+          <span class="demo-switch-track" aria-hidden="true">
+            <span class="demo-switch-thumb"></span>
+          </span>
+        </label>
 
-    <!-- STEP 1: QUEUE WAITING SCREEN -->
-    <div id="queue-view" class="queue-panel">
-      <div class="queue-badge" id="queue-indicator">OPD Patient Queue: Active</div>
-      <h2 style="font-size: 1.6rem; margin-bottom: 10px; color: #f8fafc;" id="patient-title">Ready for Patient #1</h2>
-      <p style="color: var(--text-muted); max-width: 500px; margin: 0 auto 25px; font-size: 0.95rem;">
-        Click below to initiate an isolated in-app consultation session. All spoken conversation will be temporarily tracked in-app, summarized by AI, and automatically purged upon session end.
-      </p>
-      <button class="btn-start-session" onclick="startNewSession()">
-        🚀 Start New Consultation
-      </button>
+        <div class="tooltip-wrap" id="demo-tooltip-wrap">
+          <button
+            type="button"
+            class="tooltip-circle-btn"
+            id="demo-tooltip-btn"
+            aria-label="About Demo Conversation"
+            aria-expanded="false"
+            onclick="toggleDemoTooltip(event)"
+          >?</button>
+          <div class="tooltip-popover hidden" id="demo-tooltip-card" role="tooltip">
+            <div class="tooltip-title">Automated Demo Conversation</div>
+            <p class="tooltip-body">
+              Plays a complete 8-turn doctor–patient Tamil ↔ English consultation automatically with real voice audio, a Predefined Question walkthrough, Clinical Safety Verification, and Clinical Summary — no microphone or API key needed.
+            </p>
+          </div>
+        </div>
+
+        <span class="demo-live-badge hidden" id="demo-live-badge" aria-live="polite"></span>
+      </div>
+
+      <div class="view-switcher" role="group" aria-label="Viewport Mode">
+        <button type="button" class="view-seg-btn active" id="btn-view-mobile" onclick="setViewMode('mobile')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Mobile</span>
+        </button>
+        <button type="button" class="view-seg-btn" id="btn-view-tablet" onclick="setViewMode('tablet')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Tablet</span>
+        </button>
+        <button type="button" class="view-seg-btn" id="btn-view-desktop" onclick="setViewMode('desktop')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>Desktop</span>
+        </button>
+      </div>
     </div>
 
-    <!-- STEP 2: ACTIVE CONSULTATION ROOM -->
-    <div id="consultation-view" class="consultation-panel">
-      <div class="session-banner">
-        <div>
-          <span style="color: #34d399; font-weight: bold; font-size: 0.9rem;">● ACTIVE SESSION</span>
-          <span style="margin-left: 10px; font-weight: 600;" id="active-patient-label">Patient #1</span>
-          <span style="font-size: 0.8rem; color: #94a3b8; margin-left: 10px;" id="active-session-id"></span>
+    <!-- Centered Mobile/Tablet Frame Shell (Full-Screen Edge-to-Edge in Desktop View) -->
+    <main class="phone-shell" id="phone-shell">
+
+      <!-- Splash Intro Overlay -->
+      <div class="splash-overlay" id="splash-overlay">
+        <img src="/assets/splash-icon.png" alt="Nalampesu logo" width="144" height="144" class="splash-logo" onerror="this.style.display='none'" />
+        <div class="splash-footer">
+          <div class="splash-title">Nalampesu</div>
+          <div class="splash-sub">Tamil ↔ English Clinical Voice Bridge</div>
         </div>
-        <div style="font-size: 0.85rem; color: #94a3b8;">In-App Storage: Ephemeral RAM</div>
       </div>
 
-      <div class="actions-grid">
-        <button class="btn-patient" id="btn-patient-speak" onclick="simulatePatientTurn()">
-          🎤 Patient Speaks (Tamil)
-        </button>
-        <button class="btn-doctor" id="btn-doctor-speak" onclick="simulateDoctorTurn()">
-          🩺 Doctor Speaks (English)
-        </button>
-        <button class="btn-predefined" onclick="toggleDrawer()">
-          📋 Predefined Intake Questions
-        </button>
-        <button class="btn-summarize" onclick="generateSummary()">
-          📝 Generate AI Summary & Complete
+      <!-- SCREEN 1: CONSULTATION -->
+      <section class="screen" id="screen-consultation">
+        <!-- App Header -->
+        <header class="top-bar">
+          <div class="brand-group">
+            <img src="/assets/splash-icon.png" alt="Nalampesu" width="34" height="34" class="brand-logo" onerror="this.style.display='none'" />
+            <div class="brand-copy">
+              <div class="brand-title">Nalampesu</div>
+              <div class="brand-sub">Tamil ↔ English Voice Bridge</div>
+            </div>
+          </div>
+
+          <div class="top-right">
+            <div class="timer-badge hidden" id="timer-badge" aria-live="polite">
+              <span class="pulsing-dot" aria-hidden="true"></span>
+              <span id="timer-text">15s</span>
+            </div>
+            <button type="button" class="reset-pill hidden" id="btn-new-session" onclick="openResetConfirm()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>New</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Flagged Turn Safety Banner -->
+        <div class="safety-banner hidden" id="safety-alert-banner" role="status" aria-live="polite">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span id="safety-alert-text">1 turn flagged for clinical verification.</span>
+        </div>
+
+        <!-- Scrollable Turn Area -->
+        <div class="turn-feed-wrap" id="turn-feed-wrap">
+          <div class="turn-feed-inner">
+            <div class="empty-state" id="empty-state">
+              <div class="empty-icon-circle" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+              </div>
+              <h1 class="empty-title">Ready for Consultation</h1>
+              <p class="empty-sub" id="empty-sub-text">
+                Tap <strong>Patient Speaking</strong> (Tamil) or <strong>Doctor Speaking</strong> (English) below, or ask a predefined question.
+              </p>
+            </div>
+
+            <div class="turn-list hidden" id="turn-list"></div>
+          </div>
+        </div>
+
+        <!-- Wispr Flow Inspired Audio-Synced Floating Voice Bar -->
+        <div class="flow-bar-container hidden" id="flow-voice-bar" aria-live="polite">
+          <div class="flow-pill">
+            <div class="flow-brand-badge" id="flow-speaker-badge">
+              <span class="wf-mini-logo" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </span>
+              <span id="flow-speaker-label">Listening</span>
+            </div>
+
+            <div class="flow-bars" id="flow-bars" aria-hidden="true">
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+              <span class="wf-bar"></span>
+            </div>
+
+            <div class="flow-state-label" id="flow-state-text">Synced Audio</div>
+          </div>
+        </div>
+
+        <!-- Bottom Action Dock -->
+        <footer class="bottom-dock">
+          <div class="bottom-dock-inner">
+            <div class="mic-row">
+              <button type="button" class="mic-btn patient" id="btn-patient-mic" onclick="handleMicClick('patient')">
+                <div class="mic-icon-circle" id="icon-patient-mic">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                  </svg>
+                </div>
+                <div class="mic-copy">
+                  <div class="mic-main" id="label-patient-mic">Patient Speaking</div>
+                  <div class="mic-sub" id="sub-patient-mic">Tamil → English</div>
+                </div>
+              </button>
+
+              <button type="button" class="mic-btn doctor" id="btn-doctor-mic" onclick="handleMicClick('doctor')">
+                <div class="mic-icon-circle" id="icon-doctor-mic">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                  </svg>
+                </div>
+                <div class="mic-copy">
+                  <div class="mic-main" id="label-doctor-mic">Doctor Speaking</div>
+                  <div class="mic-sub" id="sub-doctor-mic">English → Tamil</div>
+                </div>
+              </button>
+            </div>
+
+            <div class="dock-secondary-row">
+              <button type="button" class="predefined-btn" id="btn-open-predefined" onclick="openPredefinedDrawer()">
+                <span class="predefined-left">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <span>Ask Predefined Questions</span>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button type="button" class="summary-btn" id="btn-generate-summary" onclick="handleGenerateSummary()">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+                <span>Generate Clinical Summary</span>
+              </button>
+            </div>
+
+            <div class="privacy-footer">
+              Ephemeral session • Audio &amp; text clear automatically when finished
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <!-- SCREEN 2: CLINICAL SUMMARY -->
+      <section class="screen hidden" id="screen-summary">
+        <header class="summary-header">
+          <button type="button" class="back-icon-btn" onclick="showConsultationScreen()" aria-label="Back to Consultation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div>
+            <h2 class="summary-header-title">Clinical Summary</h2>
+            <div class="summary-header-sub">Consultation Handover Notes</div>
+          </div>
+          <div style="width: 34px;" aria-hidden="true"></div>
+        </header>
+
+        <div class="summary-scroll">
+          <div class="summary-inner" id="summary-content"></div>
+        </div>
+
+        <footer class="wipe-footer">
+          <div class="wipe-footer-inner">
+            <button type="button" class="wipe-btn" onclick="openWipeConfirm()">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Done &amp; Clear Session</span>
+            </button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- PREDEFINED QUESTIONS DRAWER -->
+      <div class="sheet-overlay hidden" id="predefined-drawer" onclick="closePredefinedDrawer(event)">
+        <div class="sheet-card" onclick="event.stopPropagation()">
+          <div class="sheet-handle" aria-hidden="true"></div>
+          <div class="sheet-header">
+            <div>
+              <h2 class="sheet-title">Ask Predefined Questions</h2>
+              <div class="sheet-sub">Tap any question to speak in natural Tamil</div>
+            </div>
+            <button type="button" class="back-icon-btn" onclick="closePredefinedDrawer()" aria-label="Close Predefined Questions">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="sheet-tabs" id="drawer-tabs"></div>
+          <div class="sheet-questions" id="drawer-questions"></div>
+        </div>
+      </div>
+
+      <!-- EDIT TURN MODAL -->
+      <div class="modal-overlay hidden" id="edit-modal" onclick="closeEditModal()">
+        <div class="edit-card" onclick="event.stopPropagation()">
+          <div class="edit-header">
+            <h3 id="edit-modal-title" class="edit-title">Edit Text</h3>
+            <button type="button" class="back-icon-btn" onclick="closeEditModal()" aria-label="Close Edit Dialog">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <p id="edit-modal-sub" class="edit-sub"></p>
+          <label for="edit-textarea" class="sr-only">Corrected consultation text</label>
+          <textarea class="edit-textarea" id="edit-textarea" placeholder="Enter corrected text…" spellcheck="true"></textarea>
+          <div class="edit-actions">
+            <button type="button" class="btn-modal-cancel" onclick="closeEditModal()">Cancel</button>
+            <button type="button" class="btn-modal-primary primary" id="btn-save-edit" onclick="saveTurnEdit()">Save &amp; Re-translate</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOAST NOTIFICATION (Auto-closes cleanly) -->
+      <div class="toast-banner hidden" id="toast-banner" role="status" aria-live="polite">
+        <span class="toast-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        </span>
+        <div class="toast-copy">
+          <div class="toast-title" id="toast-title">API key not set</div>
+          <div class="toast-sub" id="toast-sub">Use Demo Conversation above to preview</div>
+        </div>
+        <button type="button" class="toast-close" onclick="hideToast()" aria-label="Dismiss notification">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
-      <div id="drawer" class="drawer">
-        <h3 style="font-size: 0.9rem; margin-bottom: 10px; color: #94a3b8;">16 Approved Clinical Intake Questions (Zero API Cost)</h3>
-        <div id="questions-list">Loading pre-approved questions...</div>
+      <!-- CUSTOM BRANDED CONFIRMATION MODAL -->
+      <div class="modal-overlay hidden" id="confirm-modal" onclick="closeConfirmModal()">
+        <div class="confirm-card" onclick="event.stopPropagation()">
+          <div class="confirm-emblem danger" id="confirm-emblem" aria-hidden="true"></div>
+          <h3 class="confirm-title" id="confirm-title">Confirm Action</h3>
+          <p class="confirm-msg" id="confirm-msg"></p>
+          <div class="compliance-pill hidden" id="confirm-compliance">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--verified)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Zero-Retention • No PII Stored • RAM Wiped</span>
+          </div>
+          <div class="confirm-actions">
+            <button type="button" class="btn-modal-primary danger" id="confirm-ok-btn">Confirm</button>
+            <button type="button" class="btn-modal-secondary hidden" id="confirm-secondary-btn">Secondary</button>
+            <button type="button" class="btn-modal-cancel" id="confirm-cancel-btn" onclick="closeConfirmModal()">Cancel</button>
+          </div>
+        </div>
       </div>
 
-      <!-- AI SUMMARY CARD -->
-      <div id="summary-card" class="summary-card">
-        <div class="summary-title">
-          <span>📋 AI Clinical Consultation Summary</span>
-          <span class="badge badge-pass" style="font-size: 0.75rem;">DRAFT FOR DOCTOR REVIEW</span>
-        </div>
-        <div class="summary-grid">
-          <div class="summary-item">
-            <label>Chief Complaint</label>
-            <div id="sum-chief" style="font-weight: 600; color: #f8fafc;">-</div>
-          </div>
-          <div class="summary-item">
-            <label>Symptoms & Duration</label>
-            <div id="sum-symptoms">-</div>
-          </div>
-          <div class="summary-item">
-            <label>Body Sides / Location</label>
-            <div id="sum-sides">-</div>
-          </div>
-          <div class="summary-item">
-            <label>Pertinent Negatives</label>
-            <div id="sum-negatives">-</div>
-          </div>
-        </div>
-        <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); padding: 10px 14px; border-radius: 8px; margin-bottom: 18px; font-size: 0.85rem; color: #fca5a5;">
-          ⚠️ <strong>DPDP Act Auto-Purge:</strong> Confirming below will permanently erase all voice files and turn transcripts for this patient from memory.
-        </div>
-        <button class="btn-purge" style="width: 100%; padding: 14px; font-size: 1rem;" onclick="endAndPurgeSession()">
-          🔒 Confirm & Auto-Wipe Patient Data (Next Patient)
-        </button>
-      </div>
-
-      <h2 style="font-size: 1.1rem; margin-bottom: 12px; color: #cbd5e1;">Live Consultation Chat Log (In-App Temporary)</h2>
-      <div id="conversation-deck" class="deck">
-        <div style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 20px;">
-          Session started. Doctor or patient can speak above.
-        </div>
-      </div>
-    </div>
+    </main>
   </div>
 
-  <script>
-    let patientCounter = 1;
-    let currentSessionId = null;
-
-    async function updateBudget() {
-      try {
-        const res = await fetch('/api/v1/budget/status');
-        const data = await res.json();
-        document.getElementById('spent-inr').innerText = '₹' + data.total_spent_inr;
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    async function loadPredefined() {
-      try {
-        const res = await fetch('/api/v1/questions/predefined');
-        const data = await res.json();
-        const listEl = document.getElementById('questions-list');
-        listEl.innerHTML = '';
-        data.questions.forEach(q => {
-          const item = document.createElement('div');
-          item.className = 'q-item';
-          item.innerHTML = `<div><strong>${q.english_text}</strong><br><span style="color: #60a5fa">${q.tamil_text}</span></div><span class="badge badge-pass">OFFLINE</span>`;
-          item.onclick = () => selectQuestion(q);
-          listEl.appendChild(item);
-        });
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    async function startNewSession() {
-      const patientLabel = `Patient #${patientCounter}`;
-      const formData = new FormData();
-      formData.append("patient_label", patientLabel);
-
-      const res = await fetch('/api/v1/session/start', { method: 'POST', body: formData });
-      const data = await res.json();
-
-      currentSessionId = data.session_id;
-      document.getElementById('active-patient-label').innerText = patientLabel;
-      document.getElementById('active-session-id').innerText = `(${currentSessionId})`;
-
-      // Switch screens
-      document.getElementById('queue-view').style.display = 'none';
-      document.getElementById('consultation-view').style.display = 'block';
-      document.getElementById('summary-card').style.display = 'none';
-      document.getElementById('conversation-deck').innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 20px;">Session active. Spoken turns will accumulate below.</div>';
-    }
-
-    function toggleDrawer() {
-      const d = document.getElementById('drawer');
-      d.style.display = (d.style.display === 'block') ? 'none' : 'block';
-    }
-
-    function selectQuestion(q) {
-      appendTurnCard({
-        speaker: 'doctor (predefined)',
-        source: q.english_text,
-        target: q.tamil_text,
-        status: 'PASS',
-        flags: [],
-        cost: 0.0,
-        offline: true
-      });
-      toggleDrawer();
-    }
-
-    async function simulatePatientTurn() {
-      const formData = new FormData();
-      const fakeBlob = new Blob(["RIFF....WAVEfmt ....data...."], { type: "audio/wav" });
-      formData.append("audio_file", fakeBlob, "patient_sim.wav");
-      formData.append("session_id", currentSessionId);
-      formData.append("evaluation_mode", "two_stage");
-
-      try {
-        const res = await fetch('/api/v1/patient/speech', { method: 'POST', body: formData });
-        const data = await res.json();
-        appendTurnCard({
-          speaker: 'Patient (Tamil)',
-          source: data.tamil_transcript,
-          target: data.english_text,
-          status: data.verification.status,
-          flags: data.verification.flags,
-          cost: data.turn_cost_inr
-        });
-        updateBudget();
-      } catch (e) {
-        alert("Error during intake: " + e);
-      }
-    }
-
-    async function simulateDoctorTurn() {
-      const formData = new FormData();
-      const fakeBlob = new Blob(["RIFF....WAVEfmt ....data...."], { type: "audio/wav" });
-      formData.append("audio_file", fakeBlob, "doctor_sim.wav");
-      formData.append("session_id", currentSessionId);
-
-      try {
-        const res = await fetch('/api/v1/doctor/speech', { method: 'POST', body: formData });
-        const data = await res.json();
-        appendTurnCard({
-          speaker: 'Doctor (English)',
-          source: data.english_transcript,
-          target: data.tamil_text,
-          status: data.verification.status,
-          flags: data.verification.flags,
-          cost: data.turn_cost_inr
-        });
-        updateBudget();
-      } catch (e) {
-        alert("Error during intake: " + e);
-      }
-    }
-
-    function appendTurnCard(turn) {
-      const deck = document.getElementById('conversation-deck');
-      if (deck.children.length === 1 && deck.children[0].innerText.includes('Session active')) {
-        deck.innerHTML = '';
-      }
-
-      const isFlagged = turn.status === 'FLAGGED';
-      const card = document.createElement('div');
-      card.className = `card ${turn.speaker.toLowerCase().includes('patient') ? 'card-patient' : 'card-doctor'} ${isFlagged ? 'card-flagged' : ''}`;
-      
-      let flagsHtml = '';
-      if (turn.flags && turn.flags.length > 0) {
-        flagsHtml = turn.flags.map(f => `<div class="flag-box">⚠️ <strong>${f.field}:</strong> ${f.message}</div>`).join('');
-      }
-
-      card.innerHTML = `
-        <div class="card-header">
-          <span>${turn.speaker.toUpperCase()}</span>
-          <div>
-            <span class="badge ${isFlagged ? 'badge-flagged' : 'badge-pass'}">
-              ${isFlagged ? '⚠️ REVIEW FLAGGED' : '✓ VERIFIED'}
-            </span>
-            <span style="margin-left: 8px; font-size: 0.75rem; color: #94a3b8;">₹${turn.cost.toFixed(4)}</span>
-          </div>
-        </div>
-        <div class="text-source">${turn.source}</div>
-        <div class="text-target">${turn.target}</div>
-        ${flagsHtml}
-      `;
-      deck.appendChild(card);
-    }
-
-    async function generateSummary() {
-      const formData = new FormData();
-      formData.append("session_id", currentSessionId);
-
-      const res = await fetch('/api/v1/session/summary', { method: 'POST', body: formData });
-      const data = await res.json();
-
-      const summaryCard = document.getElementById('summary-card');
-      const cs = data.clinical_summary;
-
-      document.getElementById('sum-chief').innerText = cs.chief_complaint;
-      document.getElementById('sum-symptoms').innerText = cs.reported_symptoms.join(', ') || 'Headache';
-      document.getElementById('sum-sides').innerText = cs.affected_body_sides.join(', ') || 'Left';
-      document.getElementById('sum-negatives').innerText = cs.pertinent_negatives.join('; ') || 'No fever';
-
-      summaryCard.style.display = 'block';
-      summaryCard.scrollIntoView({ behavior: 'smooth' });
-    }
-
-    async function endAndPurgeSession() {
-      const formData = new FormData();
-      formData.append("session_id", currentSessionId);
-      await fetch('/api/v1/session/end', { method: 'POST', body: formData });
-
-      alert(`Session for Patient #${patientCounter} completed!\nAll local conversation audio and text have been wiped from memory.\nReady for next patient.`);
-
-      // Advance queue
-      patientCounter++;
-      document.getElementById('patient-title').innerText = `Ready for Patient #${patientCounter}`;
-      document.getElementById('consultation-view').style.display = 'none';
-      document.getElementById('queue-view').style.display = 'block';
-      currentSessionId = null;
-    }
-
-    loadPredefined();
-    updateBudget();
-  </script>
+  <script src="/static/app.js?v=20261129_r4"></script>
 </body>
 </html>

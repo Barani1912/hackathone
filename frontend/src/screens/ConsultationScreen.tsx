@@ -15,10 +15,11 @@ import { PredefinedDrawer } from '../components/PredefinedDrawer';
 import { ConfirmModal } from '../components/ConfirmModal';
 import {
   startSession, submitPatientAudio, submitDoctorAudio, generateSummary,
-  correctTurn, endSession, synthesizeTamilTts, Turn, PatientSpeechResponse, DoctorSpeechResponse,
+  correctTurn, endSession, synthesizeTamilTts, recordPredefinedTurn,
+  Turn, PatientSpeechResponse, DoctorSpeechResponse,
 } from '../services/api';
 import {
-  startRecording, stopRecording, requestMicPermission, playBase64Audio,
+  startRecording, stopRecording, requestMicPermission, playBase64Audio, playLocalAudio,
 } from '../services/audioUtils';
 import {
   getState, initSession, appendTurn, updateTurn, setAiSummary, clearSession,
@@ -241,6 +242,10 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     if (replayingTurnId === turn.turn_id) return;
     setReplayingTurnId(turn.turn_id);
     try {
+      if (turn.local_audio_asset && !turn.is_manually_corrected) {
+        await playLocalAudio(turn.local_audio_asset);
+        return;
+      }
       let audioB64 = turn.tts_audio_b64;
       if (!audioB64 && turn.target_text) {
         audioB64 = await synthesizeTamilTts(turn.target_text);
@@ -260,6 +265,43 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
     } finally {
       setReplayingTurnId(null);
     }
+  };
+
+  // ── Record Predefined Question into Live Consultation Feed ──────────────────
+  const handlePredefinedAsked = async ({
+    question,
+    tamilText,
+    localAudioAsset,
+    audioB64,
+  }: {
+    question: { id: string; english_text: string };
+    tamilText: string;
+    localAudioAsset: any;
+    audioB64?: string;
+  }) => {
+    let loggedTurnId = `predef_${question.id}_${Date.now()}`;
+    try {
+      const sid = await ensureSessionId();
+      const res = await recordPredefinedTurn(sid, question.id, question.english_text, tamilText);
+      if (res?.turn_id) loggedTurnId = res.turn_id;
+    } catch {
+      // Offline fallback: local turn record still preserved seamlessly for summary & display
+    }
+
+    const turn: Turn = {
+      turn_id: loggedTurnId,
+      speaker: 'doctor',
+      source_text: question.english_text,
+      target_text: tamilText,
+      verification_status: 'VERIFIED',
+      flags: [],
+      tts_audio_b64: audioB64,
+      local_audio_asset: localAudioAsset,
+      cost_inr: 0,
+      timestamp: new Date().toISOString(),
+    };
+    addTurn(turn);
+    setDrawerVisible(false);
   };
 
   // ── Edit / Correct Turn Flow ───────────────────────────────────────────────
@@ -491,7 +533,11 @@ export const ConsultationScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {/* Predefined Questions Sheet */}
-      <PredefinedDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
+      <PredefinedDrawer
+        visible={drawerVisible}
+        onClose={() => setDrawerVisible(false)}
+        onQuestionAsked={handlePredefinedAsked}
+      />
 
       {/* Manual Turn Correction Modal */}
       <Modal visible={Boolean(editingTurn)} transparent animationType="fade">

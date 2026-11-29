@@ -16,6 +16,12 @@ import axios from 'axios';
 interface PredefinedDrawerProps {
   visible: boolean;
   onClose: () => void;
+  onQuestionAsked?: (payload: {
+    question: PredefinedQuestion;
+    tamilText: string;
+    localAudioAsset: any;
+    audioB64?: string;
+  }) => void;
 }
 
 type CategoryKey = 'general' | 'vital_symptoms' | 'symptom_detail' | 'neuro' | 'history' | 'safety';
@@ -34,7 +40,11 @@ const PRIORITY_ORDER: Record<string, number> = {
   Q16: 6, // Please repeat what you just said slowly.
 };
 
-export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onClose }) => {
+export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({
+  visible,
+  onClose,
+  onQuestionAsked,
+}) => {
   const insets = useSafeAreaInsets();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -81,19 +91,30 @@ export const PredefinedDrawer: React.FC<PredefinedDrawerProps> = ({ visible, onC
           : [q.audio_filename];
       const idx = pickRandomIndex(q.id, filenames.length);
       const filename = filenames[idx];
+      const spokenText = q.tamil_native_text?.[idx] || q.tamil_text;
       const localAsset = getPredefinedAudio(filename);
+      let spokenB64: string | undefined;
 
       if (localAsset) {
         await playLocalAudio(localAsset);
       } else {
-        const spokenText = q.tamil_native_text?.[idx] || q.tamil_text;
         const resp = await axios.post(`${BASE_URL}/tts/predefined`, {
           question_id: q.id,
           custom_text: spokenText,
         });
         if (resp.data?.audio_b64) {
+          spokenB64 = resp.data.audio_b64;
           await playBase64Audio(resp.data.audio_b64, 'audio/wav');
         }
+      }
+
+      if (onQuestionAsked) {
+        onQuestionAsked({
+          question: q,
+          tamilText: spokenText,
+          localAudioAsset: localAsset,
+          audioB64: spokenB64,
+        });
       }
     } catch (e) {
       console.warn('Audio playback error:', e);

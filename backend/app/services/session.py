@@ -108,6 +108,31 @@ class SessionStore:
         sess = self.sessions[session_id]
         turns = sess["turns"]
 
+        # Return curated fixed summary immediately for the unmodified automated Demo Conversation
+        if (
+            turns
+            and all(str(t.get("turn_id", "")).startswith("demo_t") for t in turns)
+            and not any(t.get("is_manually_corrected") for t in turns)
+            and settings.DEMO_CONVERSATION_PATH.exists()
+        ):
+            try:
+                with open(settings.DEMO_CONVERSATION_PATH, "r", encoding="utf-8") as f:
+                    demo_data = json.load(f)
+                fixed_cs = demo_data.get("clinical_summary")
+                if fixed_cs:
+                    return {
+                        "session_id": session_id,
+                        "patient_label": sess.get("patient_label", "Patient"),
+                        "total_turns": len(turns),
+                        "consultation_duration_sec": round(time.time() - sess["created_at"], 1),
+                        "total_cost_inr": round(sess["total_session_cost_inr"], 4),
+                        "clinical_summary": fixed_cs,
+                        "status": "DRAFT_READY_FOR_DOCTOR_REVIEW",
+                        "privacy_notice": "Temporary draft only. Will be auto-purged upon closing session.",
+                    }
+            except Exception as e:
+                logger.warning(f"Failed loading fixed demo clinical summary: {e}")
+
         symptoms = set()
         body_sides = set()
         durations: List[int] = []

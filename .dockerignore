@@ -1,0 +1,19 @@
+# Ignore heavy/unneeded folders during Docker build for fast startups
+.git
+.env
+backend/.env
+frontend/.env
+frontend/node_modules
+frontend/.expo
+frontend/android
+frontend/ios
+backend/venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+DemoVideo
+PitchDeck
+.agents
+.gemini
+dist_test

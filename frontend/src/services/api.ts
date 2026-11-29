@@ -36,6 +36,7 @@ export interface Turn {
   verification_status: 'VERIFIED' | 'PASS' | 'FLAGGED' | 'SKIPPED';
   flags: VerificationFlag[];
   tts_audio_b64?: string;
+  local_audio_asset?: any;
   cost_inr: number;
   timestamp: string;
   is_manually_corrected?: boolean;
@@ -249,5 +250,20 @@ export const synthesizeTamilTts = async (text: string): Promise<string> => {
     language_code: 'ta-IN',
   });
   return data?.audio_b64 ?? '';
+};
+
+export const recordPredefinedTurn = async (
+  sessionId: string,
+  questionId: string,
+  englishText: string,
+  tamilText: string,
+): Promise<{ turn_id: string }> => {
+  const { data } = await client.post('/session/predefined-turn', {
+    session_id: sessionId,
+    question_id: questionId,
+    english_text: englishText,
+    tamil_text: tamilText,
+  });
+  return data;
 };
 

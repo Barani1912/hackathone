@@ -96,12 +96,12 @@
       "english": ["diarrhea", "loose stools", "loose motions"]
     },
     "dizziness": {
-      "tamil": ["மயக்கம்", "தலைசுற்றல்", "கண் இருட்டுவது"],
+      "tamil": ["மயக்கம்", "தலைசுற்றல்", "தலைசுற்றலு", "தலைசுற்ற", "கண் இருட்டுவது"],
       "english": ["dizziness", "giddiness", "lightheadedness", "vertigo"]
     },
     "shortness_of_breath": {
-      "tamil": ["மூச்சுத்திணறல்", "மூச்சு விடுவதில் சிரமம்", "மூச்சு வாங்குவது"],
-      "english": ["shortness of breath", "breathlessness", "difficulty breathing", "dyspnea"]
+      "tamil": ["மூச்சுத்திணறல்", "மூச்சு விடுவதில் சிரமம்", "மூச்சு வாங்குவது", "மூச்சு வாங்கற", "மூச்சு வாங்க"],
+      "english": ["shortness of breath", "short of breath", "breathlessness", "difficulty breathing", "dyspnea"]
     },
     "leg_pain": {
       "tamil": ["கால் வலி", "காலில் வலி", "காலைல வலி"],
