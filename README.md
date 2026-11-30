@@ -1,65 +1,29 @@
-# Doctor–Patient Voice Communication App (Tamil ↔ English)
+# Nalampesu - Clinical Voice Communication App (Tamil - English)
 
-> **India Runs on Voice Hackathon** (Scaler × Wispr Flow)  
-> Real-time, safety-verified voice consultation app bridging English-speaking healthcare providers and Tamil-speaking patients with zero data retention (100% DPDP Act 2023 compliant).
+Real-time, safety-verified voice consultation app bridging English-speaking medical professionals (doctors, nurses, clinical staff) and Tamil-speaking patients, with deterministic clinical entity checks and RAM-only privacy.
 
----
-
-## 🌟 Key Features
-
-1. **Dual-Microphone Turn-Taking:**
-   - **Doctor:** Speaks in English → Translated into natural spoken Tamil with instant audio playback.
-   - **Patient:** Speaks in Tamil → Translated into clinical English text with confidence score.
-2. **Deterministic Clinical Verification Layer:**
-   - Catches catastrophic translation shifts before they reach the physician:
-     - Negation inversion (*"no fever"* → *"fever"*)
-     - Number/dosage mismatch (*"3 tablets"* → *"2 tablets"*)
-     - Body side swaps (*"left leg"* → *"right leg"*)
-3. **Zero-Cost Offline Predefined Intake Questions:**
-   - 22 medically vetted intake questions.
-   - Pre-generated colloquial spoken Tamil audio files bundled offline in the app (₹0.00 API cost during consultations).
-   - Multi-variation dialect support (featuring colloquial spoken Tamil phrasings).
-4. **Privacy & DPDP Act 2023 Compliance (Zero-DB):**
-   - RAM-only ephemeral consultation sessions.
-   - All patient speech and medical data auto-wipes immediately upon consultation end.
-   - Strict budget kill-switch protecting API quota.
+> Note: This `main` branch contains the React Native (Expo) mobile application for physical devices (via Expo Go or APK builds) paired with the Python FastAPI backend.
 
 ---
 
-## 🏗 System Architecture
+## Features
 
-```
-├── backend/                      # Python FastAPI API Gateway & Safety Engine
-│   ├── app/
-│   │   ├── api/v1/endpoints.py   # REST API routes (session, speech, verification, summary)
-│   │   ├── core/config.py        # Settings & environment variables
-│   │   ├── services/
-│   │   │   ├── sarvam.py         # Sarvam AI Client (Saaras v4, Mayura v1, Bulbul v3/v4)
-│   │   │   ├── verifier.py       # Deterministic Clinical Verification Engine
-│   │   │   ├── budget.py         # BudgetGuard (hard-cap ceiling & spend tracker)
-│   │   │   └── session.py        # Ephemeral in-memory session store
-│   │   └── static/index.html     # Web dashboard / browser demo
-│   ├── data/                     # Medical dictionaries, scenario bank, questions JSON
-│   ├── scripts/                  # Pre-generation & benchmark utilities
-│   ├── tests/                    # 11 unit & integration tests (pytest)
-│   └── requirements.txt
-│
-├── frontend/                     # React Native Expo Mobile App (TypeScript)
-│   ├── src/
-│   │   ├── screens/              # QueueScreen, ConsultationScreen, SummaryScreen
-│   │   ├── components/           # MicButton, TurnCard, PredefinedDrawer
-│   │   ├── constants/            # Colors, questions, audio asset mappings
-│   │   └── services/             # Audio recording (expo-av) & REST client
-│   └── assets/audio/             # Pre-rendered offline Tamil audio (predefined & char_zarina)
-│
-└── render.yaml                   # Cloud deployment blueprint (Render.com)
+- **Two-Way Voice Translation:** Patient speaks Tamil to clinical English; medical staff speaks English to natural spoken Tamil with audio playback.
+- **Deterministic Clinical Verification:** Rule-based safety checks flag negation shifts (`no fever` vs `fever`), dosage or number mismatches (`2 tablets` vs `3 tablets`), and body-side swaps (`left` vs `right`), with inline turn editing.
+- **Offline Predefined Intake Questions:** 22 starter OPD questions with pre-generated spoken Tamil audio that play offline.
+- **Clinical Summary & RAM-Only Privacy:** Generates structured consultation handover notes and clears all audio and text from volatile RAM when the session ends.
+
+---
+
+## To Test Locally
+
+### 1. Environment Configuration
+Copy `.env.example` to `.env` and add your `SARVAM_API_KEY`:
+```powershell
+copy .env.example .env
 ```
 
----
-
-## 🚀 Quick Start
-
-### 1. Backend Setup
+### 2. Backend Commands
 ```powershell
 cd backend
 python -m venv venv
@@ -67,37 +31,19 @@ venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-- API Docs: `http://localhost:8000/docs`
-- Health check: `http://localhost:8000/health`
-- Run Tests: `pytest tests/ -v`
 
-### 2. Frontend Setup (Expo Go)
+### 3. Frontend Commands (Expo Go / Mobile App)
 ```powershell
 cd frontend
 npm install
 npx expo start
 ```
-- Scan the displayed QR code with the **Expo Go** app on your physical Android/iOS phone.
+Scan the QR code using the **Expo Go** app on your physical Android or iOS device.
 
 ---
 
-## ☁️ Deployment
+## Screenshots
 
-- **Backend (Render.com):**
-  - Create a Web Service connected to this repository.
-  - Set **Root Directory** to `backend`.
-  - Build Command: `pip install -r requirements.txt`
-  - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-  - Add Environment Variable: `SARVAM_API_KEY=<your-key>`
-- **Frontend Configuration:**
-  - In `frontend/.env`, set:
-    ```env
-    EXPO_PUBLIC_API_URL=https://your-backend.onrender.com/api/v1
-    ```
-
----
-
-## 🛡️ Hackathon Evaluation Moats
-- **Clinical Safety First:** Real-time flagging of false translations.
-- **Offline Asset Cost Optimization:** 47 colloquial voice variations pre-synthesized.
-- **DPDP Act Aligned:** Ephemeral in-memory state; zero cloud database storage of clinical interactions.
+| Consultation & Safety Verification | Predefined Intake Questions | Clinical Handover Summary |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/consultation-safety-check.png" width="260" alt="Consultation and Safety Verification" /> | <img src="docs/screenshots/predefined-questions.png" width="260" alt="Predefined Intake Questions" /> | <img src="docs/screenshots/clinical-summary.png" width="260" alt="Clinical Handover Summary" /> |
