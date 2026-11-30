@@ -3,6 +3,7 @@
 Real-time, safety-verified voice consultation aid bridging English-speaking medical professionals (doctors, nurses, clinical staff) and Tamil-speaking patients, with deterministic clinical entity checks and RAM-only privacy.
 
 Live Link: https://nalampesu.onrender.com
+Demo Video: https://youtu.be/XoJT46ySoEY
 
 ---
 
